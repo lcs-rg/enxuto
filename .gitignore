@@ -1,0 +1,23 @@
+# Segredos e variáveis de ambiente (NUNCA commitar)
+.env
+.env.*
+!.env.example
+
+# Ambiente virtual Python
+.venv/
+venv/
+
+# Bytecode e caches Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editores e SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
