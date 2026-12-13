@@ -1,4 +1,12 @@
-import { FormEvent, KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
+import {
+  FormEvent,
+  KeyboardEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { ChatColumn } from "./components/ChatColumn";
 import { MetricsCard } from "./components/MetricsCard";
@@ -12,6 +20,8 @@ const INITIAL_QUESTION =
 
 /* Limiar anti-flash: offline responde em ~15ms (nunca pisca skeleton); Groq (~1-2s) exibe progresso honesto */
 const SKELETON_DELAY_MS = 180;
+/* Teto do auto-grow do textarea (~6 linhas confortáveis em text-base antes de habilitar rolagem interna) */
+const MAX_TEXTAREA_HEIGHT_PX = 164;
 
 /* Objetos constantes hoisted para preservar referências estáveis com React.memo */
 const EMPTY_STRING_LIST: string[] = [];
@@ -65,6 +75,16 @@ export default function App() {
 
   const abortRef = useRef<AbortController | null>(null);
   const skeletonTimerRef = useRef<number | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextHeight = Math.min(el.scrollHeight, MAX_TEXTAREA_HEIGHT_PX);
+    el.style.height = `${nextHeight}px`;
+    el.style.overflowY = el.scrollHeight > MAX_TEXTAREA_HEIGHT_PX ? "auto" : "hidden";
+  }, [question]);
 
   const clearSkeletonTimer = useCallback(() => {
     if (skeletonTimerRef.current !== null) {
@@ -260,9 +280,10 @@ export default function App() {
 
             <div className="flex flex-col sm:flex-row sm:items-end gap-2.5">
               <textarea
+                ref={textareaRef}
                 id="pergunta-input"
                 name="pergunta"
-                rows={2}
+                rows={1}
                 autoComplete="off"
                 aria-describedby={describedBy}
                 aria-invalid={error !== null}
@@ -270,7 +291,7 @@ export default function App() {
                 onChange={(e) => setQuestion(e.target.value)}
                 onKeyDown={handleTextareaKeyDown}
                 placeholder="Ex.: Comprei um vestido e ficou grande, como faço a troca?…"
-                className="min-h-[56px] flex-1 resize-y rounded-xl border border-neutral-300 bg-surface-canvas px-4 py-2.5 text-base leading-snug text-ink-primary placeholder:text-neutral-600 focus-visible:border-blip-action focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blip-light"
+                className="min-h-[48px] flex-1 resize-none rounded-xl border border-neutral-300 bg-surface-canvas px-4 py-2.5 text-base leading-snug text-ink-primary placeholder:text-neutral-600 focus-visible:border-blip-action focus-visible:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blip-light"
               />
               <button
                 type="submit"
