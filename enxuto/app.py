@@ -130,9 +130,15 @@ def create_app(
             else enxuto_state.get("provider", active_runner.provider.name)
         )
 
+        combined_sources = list(
+            dict.fromkeys(
+                [*enxuto_state["fontes_usadas"], *verboso_state["fontes_usadas"]]
+            )
+        )
+
         return {
             "encontrou": enxuto_state["encontrou"],
-            "fontes_usadas": enxuto_state["fontes_usadas"],
+            "fontes_usadas": combined_sources,
             "provider": effective_provider,
             "usd_to_brl": fx.rate,
             "cambio_fonte": fx.fonte,

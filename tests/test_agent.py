@@ -248,3 +248,52 @@ def test_groq_retries_on_404_deprecated_model_and_400_json_mode(
     assert result.tokens_estimados == 144
     assert calls[0] == ("modelo-antigo-404", True)
     assert calls[-1][1] is False
+
+
+def test_long_exchange_question_returns_troca_de_tamanho_source_and_facts(
+    retriever: Retriever,
+) -> None:
+    """Pergunta longa sobre troca de vestido midi linho exibe troca-de-tamanho.md e os fatos corretos."""
+    runner = EnxutoGraphRunner(retriever=retriever, provider=OfflineProvider())
+    query = (
+        "comprei um vestido midi de linho tamanho M semana passada, "
+        "ficou apertado, consigo trocar pelo G? ainda está com etiqueta"
+    )
+
+    enxuto = runner.reply(query, mode="enxuto")
+    verboso = runner.reply(query, mode="verboso")
+
+    assert "troca-de-tamanho.md" in enxuto.fontes_usadas
+    assert "troca-de-tamanho.md" in verboso.fontes_usadas
+    assert "30 dias" in " ".join(enxuto.resposta)
+
+
+def test_agent_aligns_fontes_usadas_when_llm_misattributes_retrieved_source(
+    retriever: Retriever,
+) -> None:
+    """Se o LLM responder com fatos de troca-de-tamanho.md mas citar catalogo-vestidos.md, corrige a fonte."""
+
+    class MisattributingProvider:
+        name = "stub"
+
+        def generate(self, question: str, chunks: list[Chunk], mode: str) -> ProviderOutput:
+            return ProviderOutput(
+                resposta=[
+                    "A troca de tamanho é gratuita na primeira solicitação em até 30 dias corridos "
+                    "com a etiqueta original preservada e código de postagem reversa nos Correios."
+                ],
+                fontes_usadas=["catalogo-vestidos.md"],
+                tokens_estimados=95,
+                provider_usado="groq",
+            )
+
+    runner = EnxutoGraphRunner(retriever=retriever, provider=MisattributingProvider())
+    query = (
+        "comprei um vestido midi de linho tamanho M semana passada, "
+        "ficou apertado, consigo trocar pelo G? ainda está com etiqueta"
+    )
+
+    result = runner.reply(query, mode="enxuto")
+
+    assert result.encontrou is True
+    assert result.fontes_usadas == ["troca-de-tamanho.md"]

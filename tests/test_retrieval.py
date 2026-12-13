@@ -85,3 +85,17 @@ def test_rag_gate_blocks_off_topic_questions(
     results = retriever.search(off_topic_query)
 
     assert results == []
+
+
+def test_long_product_exchange_question_ranks_troca_de_tamanho_first(
+    retriever: Retriever,
+) -> None:
+    """Pergunta longa citando modelo específico de vestido para trocar prioriza troca-de-tamanho.md."""
+    query = (
+        "comprei um vestido midi de linho tamanho M semana passada, "
+        "ficou apertado, consigo trocar pelo G? ainda está com etiqueta"
+    )
+    results = retriever.search(query)
+
+    assert 1 <= len(results) <= TOP_K
+    assert results[0].chunk.source == "troca-de-tamanho.md"

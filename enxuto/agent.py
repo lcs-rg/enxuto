@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from enxuto.chunking import Chunk
 from enxuto.pii import mask_pii
 from enxuto.providers import LLMProvider, Mode, OfflineProvider
-from enxuto.retrieval import Retriever
+from enxuto.retrieval import Retriever, tokenize
 
 NOT_FOUND_MESSAGE = (
     "Não encontrei essa informação na base de conhecimento da Loja Aurora. "
@@ -51,6 +51,83 @@ def build_not_found_response(
     )
 
 
+def _normalize_source_name(raw_source: str) -> str:
+    """Limpa colchetes, aspas ou prefixo 'kb/' caso um LLM devolva o nome formatado."""
+    cleaned = raw_source.strip().strip("[]()\"'`.,;")
+    if cleaned.startswith("kb/"):
+        cleaned = cleaned.removeprefix("kb/")
+    return cleaned
+
+
+def _align_grounded_sources(
+    messages: list[str],
+    llm_sources: list[str],
+    chunks: list[Chunk],
+) -> list[str]:
+    """Garante que fontes_usadas contenha apenas fontes recuperadas e reflita os fatos da resposta."""
+    if not chunks:
+        return []
+
+    retrieved_order = list(dict.fromkeys(chunk.source for chunk in chunks))
+    valid_sources = set(retrieved_order)
+
+    cited_sources = list(
+        dict.fromkeys(
+            normalized
+            for src in llm_sources
+            if (normalized := _normalize_source_name(src)) in valid_sources
+        )
+    )
+
+    if len(retrieved_order) == 1:
+        return [retrieved_order[0]]
+
+    full_response = " ".join(messages)
+    full_response_lower = full_response.lower()
+
+    # Agrupa tokens de cada arquivo recuperado e identifica termos distintivos (exclusivos de cada fonte)
+    source_tokens: dict[str, set[str]] = {src: set() for src in retrieved_order}
+    for chunk in chunks:
+        source_tokens[chunk.source].update(tokenize(chunk.text))
+
+    distinctive_tokens: dict[str, set[str]] = {}
+    for src, tokens in source_tokens.items():
+        others = set().union(*(t for other_src, t in source_tokens.items() if other_src != src))
+        distinctive_tokens[src] = tokens - others
+
+    response_tokens = set(tokenize(full_response))
+    distinctive_overlap = {
+        src: len(response_tokens & distinctive_tokens[src]) for src in retrieved_order
+    }
+    total_overlap = {src: len(response_tokens & source_tokens[src]) for src in retrieved_order}
+
+    # Fontes válidas citadas explicitamente dentro do texto da resposta (ex.: "Fonte: troca-de-tamanho.md")
+    explicit_in_text = [src for src in retrieved_order if src.lower() in full_response_lower]
+
+    best_source = max(
+        retrieved_order,
+        key=lambda src: (distinctive_overlap[src], total_overlap[src]),
+    )
+
+    if explicit_in_text:
+        extra_supported = [
+            src
+            for src in cited_sources
+            if src not in explicit_in_text and distinctive_overlap[src] >= 2
+        ]
+        return explicit_in_text + extra_supported
+
+    if not cited_sources:
+        return [best_source] if total_overlap[best_source] > 0 else [retrieved_order[0]]
+
+    # Se o LLM citou uma fonte sem respaldo factual enquanto outra fonte recuperada domina os fatos, corrige
+    if distinctive_overlap[best_source] >= 2 and best_source not in cited_sources:
+        supported_cited = [src for src in cited_sources if distinctive_overlap[src] >= 2]
+        return [best_source, *supported_cited]
+
+    return cited_sources
+
+
 def generate_grounded_response(
     question: str,
     chunks: list[Chunk],
@@ -59,14 +136,9 @@ def generate_grounded_response(
     *,
     pii_mascarado: bool = False,
 ) -> AgentResponse:
-    """Gera a resposta via provider e garante que fontes_usadas só contenha fontes recuperadas."""
+    """Gera a resposta via provider e garante que fontes_usadas reflita apenas fontes recuperadas e usadas."""
     output = provider.generate(question, chunks, mode)
-
-    valid_sources = {chunk.source for chunk in chunks}
-    # Preserva ordem e elimina qualquer fonte que não veio do retrieval (anti-alucinação)
-    grounded_sources = list(dict.fromkeys(src for src in output.fontes_usadas if src in valid_sources))
-    if not grounded_sources and chunks:
-        grounded_sources = [chunks[0].source]
+    grounded_sources = _align_grounded_sources(output.resposta, output.fontes_usadas, chunks)
 
     return AgentResponse(
         resposta=output.resposta,

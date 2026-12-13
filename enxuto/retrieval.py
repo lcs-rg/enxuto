@@ -27,12 +27,13 @@ _STOPWORDS_PT = frozenset(
     {
         "a", "o", "as", "os", "um", "uma", "uns", "umas",
         "de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos",
-        "por", "para", "pra", "com", "sem", "sob", "sobre", "entre",
+        "por", "pelo", "pela", "pelos", "pelas", "para", "pra", "com", "sem", "sob", "sobre", "entre",
         "e", "ou", "mas", "se", "que", "qual", "quais", "como", "quando",
         "onde", "quanto", "quanta", "quantos", "quantas",
         "eu", "tu", "ele", "ela", "nos", "vos", "eles", "elas",
         "voce", "voces", "meu", "minha", "meus", "minhas", "seu", "sua",
         "este", "esta", "esse", "essa", "isso", "isto", "aquele", "aquela",
+        "desse", "dessa", "neste", "nesta", "num", "numa",
         "ser", "estar", "ter", "haver", "fazer", "faco", "posso", "pode",
         "tem", "tenho", "esta", "estao", "sao", "foi", "era", "vai", "vou", "dao",
         "sim", "nao", "mais", "menos", "muito", "muita", "ja", "ainda",
@@ -100,7 +101,14 @@ class Retriever:
 
         self._doc_tokens: list[list[str]] = [tokenize(c.text) for c in chunks]
         self._doc_tfs: list[Counter[str]] = [Counter(tokens) for tokens in self._doc_tokens]
-        self._doc_lengths: list[int] = [len(tokens) for tokens in self._doc_tokens]
+        # BM25F leve: dá peso 2x aos termos do título Markdown ('# ...') apenas no BM25,
+        # priorizando o tópico principal (ex.: '# Troca de Tamanho') sem alterar o piso TF-IDF do portão RAG.
+        self._bm25_tfs: list[Counter[str]] = []
+        for c, tokens in zip(chunks, self._doc_tokens):
+            first_line = c.text.splitlines()[0] if c.text.splitlines() else ""
+            title_tokens = tokenize(first_line[2:]) if first_line.startswith("# ") else []
+            self._bm25_tfs.append(Counter(tokens + title_tokens))
+        self._doc_lengths: list[int] = [sum(tf.values()) for tf in self._bm25_tfs]
         self._num_docs: int = len(chunks)
         self._avgdl: float = (
             sum(self._doc_lengths) / self._num_docs if self._num_docs else 0.0
@@ -137,7 +145,7 @@ class Retriever:
             return scores
 
         unique_terms = set(query_tokens)
-        for idx, tf in enumerate(self._doc_tfs):
+        for idx, tf in enumerate(self._bm25_tfs):
             doc_len = self._doc_lengths[idx]
             norm_factor = self.k1 * (1.0 - self.b + self.b * (doc_len / self._avgdl))
             total = 0.0
@@ -203,7 +211,7 @@ class Retriever:
 
         ordered = sorted(
             rrf_scores.keys(),
-            key=lambda i: (rrf_scores[i], tfidf_scores[i], bm25_scores[i]),
+            key=lambda i: (rrf_scores[i], bm25_scores[i], tfidf_scores[i]),
             reverse=True,
         )
 

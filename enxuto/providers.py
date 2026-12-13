@@ -103,6 +103,8 @@ def _build_prompts(question: str, chunks: list[Chunk], mode: Mode) -> tuple[str,
         "Você é o atendente da Loja Aurora (loja fictícia de moda e acessórios). "
         "Responda EXCLUSIVAMENTE com base nos trechos fornecidos, sem inventar regras. "
         f"{_mode_instruction(mode)} "
+        "Em 'fontes_usadas', liste APENAS os nomes exatos dos arquivos (ex.: \"troca-de-tamanho.md\") "
+        "cujos fatos você efetivamente usou na resposta — nunca cite um arquivo apenas por aparecer no contexto. "
         'Devolva APENAS JSON válido no formato: {"resposta": ["msg1"], "fontes_usadas": ["arquivo.md"]}.'
     )
 
