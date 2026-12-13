@@ -120,7 +120,7 @@
 ## Checkpoint 2: After Tasks 3–4 (Demo Offline Completa!)
 - [x] Todos os 5 seams do núcleo passam em `.\.venv\Scripts\python.exe -m pytest -v`
 - [x] Demo offline funciona em `http://127.0.0.1:8000/compare` com visual limpo de tela compartilhada
-- [ ] Revisar visual e comportamento com o Lucas antes de adicionar LangGraph
+- [x] Revisar visual e comportamento com o Lucas antes de adicionar LangGraph
 
 ---
 
@@ -129,14 +129,14 @@
 **Description:** Adicionar `langgraph` ao `requirements.txt` e implementar `enxuto/graph.py` modelando o fluxo do agente como grafo tipado (`TypedDict`) pequeno e explícito: `retrieval → portão RAG (aresta condicional) → geracao / nao_encontrou → medicao_custo`, sem persistência/checkpointer, conectando o `app.py` ao grafo sem alterar nenhum comportamento validado pelos seams.
 
 **Acceptance criteria:**
-- [ ] `enxuto/graph.py` expõe grafo explícito cujos nós delegam às funções puras já testadas (`retrieval`, `agent`, `pricing`).
-- [ ] Aresta condicional do Portão RAG desvia diretamente para `nao_encontrou` sem chamar o nó de geração quando `encontrou=False`.
-- [ ] Todos os testes existentes (`test_agent.py` e `test_compare.py`) continuam passando integralmente sem alteração de comportamento.
+- [x] `enxuto/graph.py` expõe grafo explícito cujos nós delegam às funções puras já testadas (`retrieval`, `agent`, `pricing`).
+- [x] Aresta condicional do Portão RAG desvia diretamente para `nao_encontrou` sem chamar o nó de geração quando `encontrou=False`.
+- [x] Todos os testes existentes (`test_agent.py` e `test_compare.py`) continuam passando integralmente sem alteração de comportamento.
 
 **Verification:**
-- [ ] `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
-- [ ] `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Commit da Etapa 5 + push para `origin/main`
+- [x] `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
+- [x] `.\.venv\Scripts\python.exe -m pytest -v`
+- [x] Commit da Etapa 5 + push para `origin/main`
 
 **Dependencies:** Task 4
 

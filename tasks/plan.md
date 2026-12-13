@@ -79,7 +79,7 @@ Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportam
 - [x] Comparação exibe ~4 msgs (`US$ 0,0272`) vs 1 msg (`US$ 0,0068`, ~75% economia), fontes usadas e estado de Portão RAG (0 tokens)
 
 ### Phase 3: LangGraph & Providers Ao Vivo
-- [ ] **Task 5:** `enxuto/graph.py` (LangGraph tipado com aresta condicional do Portão RAG) conectado ao `app.py`, provando zero regressão via os mesmos testes dos seams
+- [x] **Task 5:** `enxuto/graph.py` (LangGraph tipado com aresta condicional do Portão RAG) conectado ao `app.py`, provando zero regressão via os mesmos testes dos seams
 - [ ] **Task 6:** Providers ao vivo (`groq` primeiro, depois `openrouter` e `gemini`) em `enxuto/providers.py` validados com `httpx.MockTransport`
 
 ### Checkpoint 3: Orquestração & Providers Validados
