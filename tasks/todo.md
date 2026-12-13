@@ -10,14 +10,14 @@
 **Description:** Criar o ambiente virtual `.venv` (Python 3.11) com `requirements.txt` enxuto e `.env.example`, redigir 16 arquivos markdown curtos e 100% fictícios da **Loja Aurora** em `kb/`, e implementar carregamento + chunking por parágrafo (≤600 caracteres, overlap de 1 unidade) em `enxuto/chunking.py` guiado pelo Seam 1.
 
 **Acceptance criteria:**
-- [ ] `.venv` criado com Python 3.11 e dependências base instaladas (`fastapi`, `uvicorn`, `httpx`, `python-dotenv`, `pytest`).
-- [ ] `kb/` contém 16 tópicos curtos e fictícios da Loja Aurora cobrindo toda a jornada de e-commerce.
-- [ ] `load_and_chunk_kb(kb_dir)` retorna chunks com `source`, `index` e `text`, nenhum chunk ultrapassa 600 caracteres e chunks consecutivos do mesmo arquivo preservam overlap de 1 unidade.
+- [x] `.venv` criado com Python 3.11 e dependências base instaladas (`fastapi`, `uvicorn`, `httpx`, `python-dotenv`, `pytest`).
+- [x] `kb/` contém 16 tópicos curtos e fictícios da Loja Aurora cobrindo toda a jornada de e-commerce.
+- [x] `load_and_chunk_kb(kb_dir)` retorna chunks com `source`, `index` e `text`, nenhum chunk ultrapassa 600 caracteres e chunks consecutivos do mesmo arquivo preservam overlap de 1 unidade.
 
 **Verification:**
-- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_chunking.py -v`
-- [ ] Checagem rápida: listar quantidade de tópicos em `kb/` e total de chunks gerados
-- [ ] Commit da Etapa 1 + push para `origin/main`
+- [x] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_chunking.py -v`
+- [x] Checagem rápida: listar quantidade de tópicos em `kb/` e total de chunks gerados
+- [x] Commit da Etapa 1 + push para `origin/main`
 
 **Dependencies:** None
 

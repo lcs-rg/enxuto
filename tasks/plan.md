@@ -61,7 +61,7 @@ Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportam
 ## Task List
 
 ### Phase 1: Base & Retrieval (Fundação RAG)
-- [ ] **Task 1:** Setup `.venv` + `requirements.txt` + `.env.example` + `kb/` (16 tópicos Loja Aurora) + `enxuto/chunking.py` *(Seam 1)*
+- [x] **Task 1:** Setup `.venv` + `requirements.txt` + `.env.example` + `kb/` (16 tópicos Loja Aurora) + `enxuto/chunking.py` *(Seam 1)*
 - [ ] **Task 2:** `enxuto/retrieval.py` em Python puro (BM25 + TF-IDF + RRF + calibração empírica + Portão RAG) *(Seam 2)*
 
 ### Checkpoint 1: Fundação RAG Validada
