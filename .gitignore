@@ -20,6 +20,7 @@ htmlcov/
 node_modules/
 frontend/node_modules/
 frontend/dist/
+*.tsbuildinfo
 
 # Materiais privados de estudo / entrevista (não subir no repo público)
 docs/*.pdf

@@ -71,12 +71,12 @@ Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportam
 
 ### Phase 2: Agente, Custo & Tela React `/compare` (Demo Offline Completa)
 - [x] **Task 3:** `enxuto/providers.py` (`offline` padrão) + `enxuto/agent.py` (`verboso` vs `enxuto` + saída estruturada + Portão RAG) *(Seam 3)*
-- [ ] **Task 4:** `enxuto/pricing.py` (tarifas Meta + câmbio ao vivo com cache/fallback) + `enxuto/app.py` (`POST /compare` + estáticos) + `frontend/` (React + Vite + TS + Tailwind, 7 componentes, paleta Blip 2026) *(Seams 4 e 5)*
+- [x] **Task 4:** `enxuto/pricing.py` (tarifas Meta + câmbio ao vivo com cache/fallback) + `enxuto/app.py` (`POST /compare` + estáticos) + `frontend/` (React + Vite + TS + Tailwind, 7 componentes, paleta Blip 2026) *(Seams 4 e 5)*
 
 ### Checkpoint 2: Demo Offline Ponta a Ponta
-- [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa nos 5 seams do núcleo
-- [ ] `frontend/dist/` compilado e servido por `uvicorn enxuto.app:app --reload` em `http://127.0.0.1:8000/compare` sem rede e sem chave
-- [ ] Comparação exibe ~4 msgs (`US$ 0,0272`) vs 1 msg (`US$ 0,0068`, ~75% economia), fontes usadas e estado de Portão RAG (0 tokens)
+- [x] `.\.venv\Scripts\python.exe -m pytest -v` passa nos 5 seams do núcleo
+- [x] `frontend/dist/` compilado e servido por `uvicorn enxuto.app:app --reload` em `http://127.0.0.1:8000/compare` sem rede e sem chave
+- [x] Comparação exibe ~4 msgs (`US$ 0,0272`) vs 1 msg (`US$ 0,0068`, ~75% economia), fontes usadas e estado de Portão RAG (0 tokens)
 
 ### Phase 3: LangGraph & Providers Ao Vivo
 - [ ] **Task 5:** `enxuto/graph.py` (LangGraph tipado com aresta condicional do Portão RAG) conectado ao `app.py`, provando zero regressão via os mesmos testes dos seams

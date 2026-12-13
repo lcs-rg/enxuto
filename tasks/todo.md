@@ -94,15 +94,15 @@
 **Description:** Implementar `enxuto/pricing.py` (tarifas Meta Brasil 01/10/2026 + referência Espanha comentada + câmbio USD/BRL ao vivo opcional com cache e fallback `5.80` + economia %), `enxuto/app.py` (FastAPI servindo `POST /compare` com contrato JSON oficial e arquivos estáticos de `frontend/dist/`), e o front-end React + Vite + TypeScript + Tailwind em `frontend/` com os 7 componentes nomeados e paleta inspirada na Blip 2026 (sem logo/mascote, sem CDN).
 
 **Acceptance criteria:**
-- [ ] `calculate_cost` e `compare_costs` calculam exatamente USD, BRL (com fallback de câmbio testado sem rede via mock) e economia %.
-- [ ] `POST /compare` retorna exatamente o contrato JSON da `SPEC.md` V3 (`encontrou`, `fontes_usadas`, `provider`, `usd_to_brl`, `cambio_fonte`, `usou_mcp`, `pii_mascarado`, `verboso`, `enxuto`, `economia`).
-- [ ] `frontend/` compila com `npm run build` sem erros TypeScript, usa zero CDN, exibe os 7 componentes (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), selo de Portão RAG e rodapé de projeto independente.
+- [x] `calculate_cost` e `compare_costs` calculam exatamente USD, BRL (com fallback de câmbio testado sem rede via mock) e economia %.
+- [x] `POST /compare` retorna exatamente o contrato JSON da `SPEC.md` V3 (`encontrou`, `fontes_usadas`, `provider`, `usd_to_brl`, `cambio_fonte`, `usou_mcp`, `pii_mascarado`, `verboso`, `enxuto`, `economia`).
+- [x] `frontend/` compila com `npm run build` sem erros TypeScript, usa zero CDN, exibe os 7 componentes (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), selo de Portão RAG e rodapé de projeto independente.
 
 **Verification:**
-- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_pricing.py tests/test_compare.py -v`
-- [ ] Build front: `cd frontend; npm install; npm run build; cd ..`
-- [ ] Teste manual offline: `.\.venv\Scripts\python.exe -m uvicorn enxuto.app:app --reload` e abrir `http://127.0.0.1:8000/compare`
-- [ ] Commit da Etapa 4 + push para `origin/main`
+- [x] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_pricing.py tests/test_compare.py -v`
+- [x] Build front: `cd frontend; npm install; npm run build; cd ..`
+- [x] Teste manual offline: `.\.venv\Scripts\python.exe -m uvicorn enxuto.app:app --reload` e abrir `http://127.0.0.1:8000/compare`
+- [x] Commit da Etapa 4 + push para `origin/main`
 
 **Dependencies:** Task 3
 
@@ -118,8 +118,8 @@
 ---
 
 ## Checkpoint 2: After Tasks 3–4 (Demo Offline Completa!)
-- [ ] Todos os 5 seams do núcleo passam em `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Demo offline funciona em `http://127.0.0.1:8000/compare` com visual limpo de tela compartilhada
+- [x] Todos os 5 seams do núcleo passam em `.\.venv\Scripts\python.exe -m pytest -v`
+- [x] Demo offline funciona em `http://127.0.0.1:8000/compare` com visual limpo de tela compartilhada
 - [ ] Revisar visual e comportamento com o Lucas antes de adicionar LangGraph
 
 ---

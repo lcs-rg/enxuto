@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  /* Paleta inspirada no manual de marca 2026 (uso de estudo, sem afiliação) */
+  --color-blip-night: #072F73;
+  --color-blip-dark: #0C4EC0;
+  --color-blip-action: #1968F0;
+  --color-blip-brand: #0096FA;
+  --color-blip-light: #C5D9FB;
+  --color-blip-mountain: #1BA766;
+  --color-blip-shamrock: #35DE90;
+}
+
+:root {
+  font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
