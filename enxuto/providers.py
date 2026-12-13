@@ -233,7 +233,7 @@ class GeminiProvider:
         self,
         *,
         api_key: str,
-        model: str = "gemini-2.0-flash",
+        model: str = "gemini-2.5-flash",
         timeout_seconds: float = 15.0,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
@@ -315,7 +315,7 @@ def get_provider(
     if selected == "gemini":
         return GeminiProvider(
             api_key=_require_env_key("GEMINI_API_KEY", "gemini"),
-            model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
+            model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash"),
             transport=transport,
         )
 

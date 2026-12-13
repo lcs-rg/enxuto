@@ -147,4 +147,5 @@ class EnxutoGraphRunner:
             tokens_estimados=final_state["tokens_estimados"],
             mode=mode,
             provider=final_state["provider"],
+            pii_mascarado=final_state.get("pii_mascarado", False),
         )

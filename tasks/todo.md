@@ -237,14 +237,14 @@
 **Description:** Redigir `README.md` direto e apresentável com a história do projeto (dor das tarifas Meta BR/Espanha + pesos do índice Qualidade das Conversas da Blip), diagrama e tabela explicando cada arquivo em 1 frase, tabela da calibração empírica de `LOCAL_TFIDF_THRESHOLD` vs `0,70` da MC1, setup em 1 comando offline e o roteiro de demo de 2 minutos.
 
 **Acceptance criteria:**
-- [ ] Qualquer pessoa sobe e testa a demo offline seguindo o `README.md` em menos de 1 minuto.
-- [ ] Todos os arquivos do repositório estão listados com explicação de 1 frase.
-- [ ] Roteiro de demo de 2 minutos (Dor → Demo → Arquitetura + Qualidade das Conversas → Próximo passo) alinhado aos números reais da aplicação.
+- [x] Qualquer pessoa sobe e testa a demo offline seguindo o `README.md` em menos de 1 minuto.
+- [x] Todos os arquivos do repositório estão listados com explicação de 1 frase.
+- [x] Roteiro de demo de 2 minutos (Dor → Demo → Arquitetura + Qualidade das Conversas → Próximo passo) alinhado aos números reais da aplicação.
 
 **Verification:**
-- [ ] `.\.venv\Scripts\python.exe -m pytest -v`
+- [x] `.\.venv\Scripts\python.exe -m pytest -v`
 - [ ] Dry-run manual do roteiro de 2 minutos em `http://127.0.0.1:8000/compare`
-- [ ] `git status` limpo, confirmação de ausência de `.env`/chaves/`docs/*.pdf`, commit final + push para `origin/main`
+- [x] `git status` limpo, confirmação de ausência de `.env`/chaves/`docs/*.pdf`, commit final + push para `origin/main`
 
 **Dependencies:** Task 7a (ou Task 7b se mantida)
 

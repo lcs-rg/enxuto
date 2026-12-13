@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import httpx
 
+from enxuto.agent import Agent
 from enxuto.app import create_app
 from enxuto.chunking import Chunk, load_and_chunk_kb
 from enxuto.graph import EnxutoGraphRunner
@@ -80,3 +81,14 @@ def test_graph_masks_pii_before_provider_and_compare_exposes_flag() -> None:
     assert len(seen_questions) == 2
     assert all("123.456.789-00" not in q and "ana@teste.com" not in q for q in seen_questions)
     assert all("[CPF]" in q and "[EMAIL]" in q for q in seen_questions)
+
+    # Garante também que o fluxo direto Agent.reply mascara PII igualmente (sem vazamento)
+    seen_questions.clear()
+    direct_agent = Agent(retriever=retriever, provider=CaptureProvider())
+    direct_res = direct_agent.reply(
+        "Como faço a troca de tamanho? Meu CPF é 123.456.789-00 e e-mail ana@teste.com",
+        mode="enxuto",
+    )
+    assert direct_res.pii_mascarado is True
+    assert "123.456.789-00" not in seen_questions[0]
+    assert "[CPF]" in seen_questions[0]
