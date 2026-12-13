@@ -81,19 +81,20 @@ flowchart TD
 
 | Arquivo | Papel em 1 frase |
 | :--- | :--- |
-| [`kb/*.md`](kb/) | 16 tópicos curtos e 100% fictícios da Loja Aurora cobrindo toda a jornada de e-commerce. |
+| [`kb/*.md`](kb/) | 30 tópicos curtos e 100% fictícios da Loja Aurora (políticas, serviços, catálogo e cuidados de lavagem). |
 | [`enxuto/chunking.py`](enxuto/chunking.py) | Lê os arquivos de `kb/` e divide por parágrafo respeitando 600 caracteres com overlap de 1 unidade. |
 | [`enxuto/retrieval.py`](enxuto/retrieval.py) | Implementa BM25 (`k1=1.2, b=0.75`), TF-IDF cosseno e fusão RRF (`k=60`, `TOP_K=3`) em Python puro com Portão RAG. |
 | [`enxuto/pii.py`](enxuto/pii.py) | Mascara CPF, cartão, e-mail e telefone via regex determinística antes do retrieval/LLM preservando códigos `AUR-XXXX`. |
-| [`enxuto/providers.py`](enxuto/providers.py) | Abstrai `LLM_PROVIDER` (`offline` padrão + `groq`, `openrouter`, `gemini` via `httpx`) com degradação offline segura. |
+| [`enxuto/providers.py`](enxuto/providers.py) | Abstrai `LLM_PROVIDER` (`offline` padrão + `groq`, `openrouter`, `gemini` via `httpx`) com transparência de `"offline (fallback)"` em falhas. |
 | [`enxuto/agent.py`](enxuto/agent.py) | Define a saída estruturada `{resposta, encontrou, fontes_usadas}`, os modos `verboso`/`enxuto` e a sanitização anti-alucinação de fontes. |
 | [`enxuto/pricing.py`](enxuto/pricing.py) | Centraliza tarifas Meta Brasil (01/10/2026), cálculo de economia % e câmbio USD/BRL ao vivo com cache e fallback. |
-| [`enxuto/graph.py`](enxuto/graph.py) | Orquestra o fluxo em um `StateGraph` explícito do LangGraph (sem checkpointer) conectando PII, MCP opcional, retrieval, Portão RAG e custo. |
-| [`mcp_server/loja_tools.py`](mcp_server/loja_tools.py) | Servidor MCP local via `stdio` (`loja-tools`) com `consultar_pedido` e `verificar_estoque` sobre dados fictícios da Loja Aurora. |
+| [`enxuto/graph.py`](enxuto/graph.py) | Orquestra o fluxo em um `StateGraph` explícito do LangGraph conectando PII, MCP com guardião factual de códigos/números, retrieval, Portão RAG e custo. |
+| [`mcp_server/loja_tools.py`](mcp_server/loja_tools.py) | Servidor MCP local via `stdio` (`loja-tools`) com `consultar_pedido` (6 pedidos fictícios) e `verificar_estoque` (14 SKUs). |
 | [`mcp_server/client.py`](mcp_server/client.py) | Cliente MCP via `stdio` com detecção de intenção de ação, timeout curto e fallback transparente para a KB caso o servidor caia. |
-| [`enxuto/app.py`](enxuto/app.py) | Expõe `POST /compare`, `GET /health` e serve o build estático do front-end React em `/` e `/compare`. |
+| [`enxuto/app.py`](enxuto/app.py) | Expõe `POST /compare` (com rate limit por IP), `GET /health` e serve o build estático do front-end React em `/` e `/compare`. |
 | [`frontend/src/`](frontend/src/) | Tela React + TypeScript + Tailwind com 7 componentes pequenos (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), sem CDN e sem regra de negócio no JS. |
-| [`tests/`](tests/) | Suíte enxuta de TDD (39 testes) cobrindo exclusivamente os seams públicos do sistema, incluindo MCP real via `stdio` e fallback. |
+| [`Dockerfile`](Dockerfile) | Build multi-stage (Node 22 + Python 3.11 slim, usuário não-root, porta `7860`) empacotando toda a demo em 1 container. |
+| [`tests/`](tests/) | Suíte enxuta de TDD (48 testes) cobrindo exclusivamente os seams públicos, regressão de chips, guardião factual MCP, rate limit e fallback. |
 
 ---
 
@@ -101,12 +102,12 @@ flowchart TD
 
 Em produção (como no chatbot que construí na MC1 com embeddings densos Vertex AI + `pgvector`), a similaridade de cosseno *on-topic* fica em `~0,77–0,81` contra `~0,57–0,63` *off-topic*, por isso o piso de produção é **`PROD_EMBEDDING_THRESHOLD = 0.70`** (documentado em [`enxuto/retrieval.py`](enxuto/retrieval.py)).
 
-Como este MVP usa **TF-IDF esparso em Python puro** como *stand-in* local sem rede nem GPU, o cosseno opera em uma escala numérica diferente. Em vez de chutar um número, calibramos **`LOCAL_TFIDF_THRESHOLD = 0.14`** empiricamente sobre os 32 chunks de `kb/`:
+Como este MVP usa **TF-IDF esparso em Python puro** como *stand-in* local sem rede nem GPU, o cosseno opera em uma escala numérica diferente. Em vez de chutar um número, calibramos **`LOCAL_TFIDF_THRESHOLD = 0.15`** empiricamente sobre os **30 tópicos / 60 chunks** de `kb/` com perguntas fraseadas como cliente real:
 
-| Bateria de Calibração | Mínimo | Mediana | Máximo | Resultado |
+| Bateria de Calibração (30 tópicos / 60 chunks) | Mínimo | Mediana | Máximo | Resultado |
 | :--- | :---: | :---: | :---: | :---: |
-| **On-topic (14 perguntas reais da loja)** | `0.1591` | `0.4130` | `0.5495` | **14/14 Top-1 corretos** |
-| **Off-topic (8 perguntas, incl. limítrofe "prazo do passaporte")** | `0.0000` | `0.0000` | `0.1245` | **8/8 barrados no Portão RAG** |
+| **On-topic (28 perguntas naturais: políticas, serviços e catálogo)** | `0.1831` | `0.4060` | `0.6665` | **28/28 Top-1 corretos** |
+| **Off-topic (12 perguntas, incl. "trocar pneu furado" e "ações na bolsa")** | `0.0000` | `0.0737` | `0.1261` | **12/12 barrados no Portão RAG** |
 
 ---
 
@@ -116,6 +117,35 @@ Como este MVP usa **TF-IDF esparso em Python puro** como *stand-in* local sem re
 - **Por que perguntas fora de escopo exibem `0%` de economia de mensagem?** Porque nos dois modos o Portão RAG envia a mesma resposta fixa de 1 mensagem ("não encontrei"). O ganho ali é honesto e explícito: **0 tokens de geração** (nenhuma chamada ao LLM).
 - **Por que Python puro em vez de `scikit-learn` / `rank-bm25`?** Permite explicar a fórmula exata de BM25, TF-IDF (com IDF suavizado penalizando termos OOV) e RRF linha a linha na entrevista, com instalação instantânea.
 - **Privacidade por padrão (`mask_pii`):** tanto o grafo quanto o fluxo direto mascaram CPF, cartão, e-mail e telefone antes do retrieval/LLM, espelhando boas práticas de privacidade (Blip Studio / LGPD / EU AI Act).
+
+- **Guardião factual determinístico no MCP com LLM ao vivo:** quando `LLM_PROVIDER=groq` está ativo, a Groq redige a resposta sobre o JSON real do MCP (`consultar_pedido` / `verificar_estoque`), mas um validador determinístico verifica se o código do pedido (`AUR-XXXX`), rastreio e quantidades aparecem exatos; se o modelo omitir ou alterar qualquer número, cai automaticamente no template determinístico e marca `"offline (fallback)"`.
+- **Proteção para deploy público:** `POST /compare` aplica rate limit em memória por IP (`RATE_LIMIT_PER_MINUTE=20`, respeitando `X-Forwarded-For`), devolvendo HTTP `429` sem depender de banco de dados.
+
+---
+
+## Container Docker & Deploy Automático (Hugging Face Spaces)
+
+### Rodar tudo em 1 container localmente
+
+```powershell
+# Build da imagem multi-stage (React + FastAPI + LangGraph + KB + MCP stdio)
+docker build -t enxuto:latest .
+
+# Subir 100% offline na porta 7860
+docker run --rm -p 7860:7860 enxuto:latest
+
+# Ou subir com Groq ao vivo usando seu .env local (nunca commitado)
+docker run --rm -p 7860:7860 --env-file .env enxuto:latest
+```
+Abra **`http://127.0.0.1:7860/compare`**.
+
+### Deploy automático no Hugging Face Spaces (GitHub Actions)
+
+O workflow [`.github/workflows/deploy-hf-space.yml`](.github/workflows/deploy-hf-space.yml) roda `pytest -v` em todo push na `main` e envia automaticamente para o Hugging Face Space injetando o frontmatter YAML **somente no Space** (mantendo este `README.md` do GitHub limpo):
+
+1. Crie um Space Docker gratuito em `https://huggingface.co/new-space` (SDK: **Docker**, template: Blank).
+2. No Space (**Settings → Variables and secrets**), adicione `LLM_PROVIDER=groq` (Variable) e `GROQ_API_KEY` (Secret).
+3. No repositório GitHub (**Settings → Secrets and variables → Actions**), cadastre `HF_TOKEN` (token Write do Hugging Face) e `HF_SPACE_REPO` (ex.: `seu-usuario/enxuto`).
 
 ---
 

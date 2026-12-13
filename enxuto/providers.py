@@ -1,14 +1,18 @@
 from dataclasses import dataclass
 import json
+import logging
 import os
 import re
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 import httpx
 
 from enxuto.chunking import Chunk
 
+logger = logging.getLogger(__name__)
+
 Mode = Literal["verboso", "enxuto"]
+FALLBACK_PROVIDER_NAME = "offline (fallback)"
 
 
 @dataclass(frozen=True)
@@ -18,6 +22,7 @@ class ProviderOutput:
     resposta: list[str]
     fontes_usadas: list[str]
     tokens_estimados: int
+    provider_usado: str = "offline"
 
 
 class LLMProvider(Protocol):
@@ -69,24 +74,31 @@ def _extract_primary_topic(chunks: list[Chunk]) -> tuple[str, str, list[str], st
     return primary_source, title, body, next_action
 
 
-def _build_prompts(question: str, chunks: list[Chunk], mode: Mode) -> tuple[str, str]:
-    """Monta system + user prompts exigindo grounding estrito e saída JSON estruturada."""
+def _mode_instruction(mode: Mode, *, for_mcp: bool = False) -> str:
     if mode == "enxuto":
-        mode_rule = (
+        return (
             "Modo ENXUTO: responda em EXATAMENTE 1 mensagem no array 'resposta' contendo "
             "resposta direta, próxima ação e fonte usada. Sem saudações longas nem follow-up desnecessário."
         )
-    else:
-        mode_rule = (
-            "Modo VERBOSO: quebre a resposta em 3 a 4 mensagens separadas no array 'resposta' "
-            "(1: saudação e reconhecimento, 2: explicação principal, 3: detalhe complementar com fonte, "
-            "4: próxima ação + pergunta de follow-up)."
+    if for_mcp:
+        return (
+            "Modo VERBOSO: quebre a resposta em EXATAMENTE 4 mensagens separadas no array 'resposta' "
+            "narrando o processo (1: saudação dizendo que vai consultar no sistema, 2: confirmação de que achou, "
+            "3: todos os dados exatos retornados pela ferramenta + fonte, 4: próxima ação + pergunta de follow-up)."
         )
+    return (
+        "Modo VERBOSO: quebre a resposta em 3 a 4 mensagens separadas no array 'resposta' "
+        "(1: saudação e reconhecimento, 2: explicação principal, 3: detalhe complementar com fonte, "
+        "4: próxima ação + pergunta de follow-up)."
+    )
 
+
+def _build_prompts(question: str, chunks: list[Chunk], mode: Mode) -> tuple[str, str]:
+    """Monta system + user prompts exigindo grounding estrito e saída JSON estruturada."""
     system_prompt = (
         "Você é o atendente da Loja Aurora (loja fictícia de moda e acessórios). "
         "Responda EXCLUSIVAMENTE com base nos trechos fornecidos, sem inventar regras. "
-        f"{mode_rule} "
+        f"{_mode_instruction(mode)} "
         'Devolva APENAS JSON válido no formato: {"resposta": ["msg1"], "fontes_usadas": ["arquivo.md"]}.'
     )
 
@@ -99,7 +111,36 @@ def _build_prompts(question: str, chunks: list[Chunk], mode: Mode) -> tuple[str,
     return system_prompt, user_prompt
 
 
-def _parse_structured_response(raw_text: str, chunks: list[Chunk], mode: Mode) -> tuple[list[str], list[str]]:
+def _build_mcp_prompts(
+    question: str,
+    tool_name: str,
+    data: dict[str, Any],
+    mode: Mode,
+) -> tuple[str, str]:
+    """Monta prompts para o LLM redigir a resposta a partir do JSON retornado pela tool MCP."""
+    source = f"mcp:loja-tools/{tool_name}"
+    system_prompt = (
+        "Você é o atendente da Loja Aurora (loja fictícia de moda e acessórios). "
+        "Redija a resposta usando EXCLUSIVAMENTE os dados do JSON retornado pela ferramenta MCP. "
+        "REGRA CRÍTICA: copie EXATAMENTE todos os códigos de pedido, códigos de rastreio, tamanhos, "
+        "datas e números do JSON sem alterar ou omitir nenhum dígito. "
+        f"Inclua a fonte '{source}'. {_mode_instruction(mode, for_mcp=True)} "
+        'Devolva APENAS JSON válido no formato: {"resposta": ["msg1"]}.'
+    )
+    user_prompt = (
+        f"Ferramenta MCP executada: {tool_name}\n"
+        f"JSON retornado:\n{json.dumps(data, ensure_ascii=False, indent=2)}\n\n"
+        f"Pergunta do cliente: {question}"
+    )
+    return system_prompt, user_prompt
+
+
+def _parse_structured_response(
+    raw_text: str,
+    fallback_text: str,
+    fallback_source: str,
+    mode: Mode,
+) -> tuple[list[str], list[str]]:
     """Extrai resposta e fontes_usadas do JSON retornado pelo LLM, com fallback seguro."""
     cleaned = raw_text.strip()
     cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned, flags=re.IGNORECASE).strip()
@@ -122,8 +163,7 @@ def _parse_structured_response(raw_text: str, chunks: list[Chunk], mode: Mode) -
     except Exception:
         pass
 
-    fallback_msg = cleaned or chunks[0].text
-    return [fallback_msg], [chunks[0].source]
+    return [cleaned or fallback_text], [fallback_source]
 
 
 class OfflineProvider:
@@ -167,6 +207,7 @@ class OfflineProvider:
             resposta=messages,
             fontes_usadas=[primary_source],
             tokens_estimados=tokens,
+            provider_usado="offline",
         )
 
 
@@ -191,8 +232,7 @@ class _OpenAICompatibleProvider:
         self._transport = transport
         self._fallback = OfflineProvider()
 
-    def generate(self, question: str, chunks: list[Chunk], mode: Mode) -> ProviderOutput:
-        system_prompt, user_prompt = _build_prompts(question, chunks, mode)
+    def _call_chat_json(self, system_prompt: str, user_prompt: str) -> tuple[str, int]:
         payload = {
             "model": self._model,
             "temperature": 0.2,
@@ -206,22 +246,63 @@ class _OpenAICompatibleProvider:
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
+        with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+            resp = client.post(self._api_url, json=payload, headers=headers)
+            resp.raise_for_status()
+            body = resp.json()
 
+        raw_text = body["choices"][0]["message"]["content"]
+        tokens = int(body.get("usage", {}).get("total_tokens", 0)) or (
+            estimate_tokens(system_prompt + user_prompt) + estimate_tokens(raw_text)
+        )
+        return raw_text, tokens
+
+    def generate(self, question: str, chunks: list[Chunk], mode: Mode) -> ProviderOutput:
+        system_prompt, user_prompt = _build_prompts(question, chunks, mode)
         try:
-            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                resp = client.post(self._api_url, json=payload, headers=headers)
-                resp.raise_for_status()
-                body = resp.json()
-
-            raw_text = body["choices"][0]["message"]["content"]
-            messages, sources = _parse_structured_response(raw_text, chunks, mode)
-            tokens = int(body.get("usage", {}).get("total_tokens", 0)) or (
-                estimate_tokens(system_prompt + user_prompt) + estimate_tokens(raw_text)
+            raw_text, tokens = self._call_chat_json(system_prompt, user_prompt)
+            messages, sources = _parse_structured_response(
+                raw_text, chunks[0].text, chunks[0].source, mode
             )
-            return ProviderOutput(resposta=messages, fontes_usadas=sources, tokens_estimados=tokens)
-        except Exception:
-            # Falha de rede durante a demo nunca quebra a apresentação: degrada para offline
-            return self._fallback.generate(question, chunks, mode)
+            return ProviderOutput(
+                resposta=messages,
+                fontes_usadas=sources,
+                tokens_estimados=tokens,
+                provider_usado=self.name,
+            )
+        except Exception as exc:
+            logger.warning("Provider '%s' falhou (%s); degradando para offline (fallback).", self.name, exc)
+            fb = self._fallback.generate(question, chunks, mode)
+            return ProviderOutput(
+                resposta=fb.resposta,
+                fontes_usadas=fb.fontes_usadas,
+                tokens_estimados=fb.tokens_estimados,
+                provider_usado=FALLBACK_PROVIDER_NAME,
+            )
+
+    def generate_from_mcp(
+        self,
+        question: str,
+        tool_name: str,
+        data: dict[str, Any],
+        mode: Mode,
+    ) -> ProviderOutput | None:
+        system_prompt, user_prompt = _build_mcp_prompts(question, tool_name, data, mode)
+        source = f"mcp:loja-tools/{tool_name}"
+        try:
+            raw_text, tokens = self._call_chat_json(system_prompt, user_prompt)
+            messages, _ = _parse_structured_response(raw_text, "", source, mode)
+            if not messages or not messages[0]:
+                return None
+            return ProviderOutput(
+                resposta=messages,
+                fontes_usadas=[source],
+                tokens_estimados=tokens,
+                provider_usado=self.name,
+            )
+        except Exception as exc:
+            logger.warning("Provider '%s' falhou no MCP (%s); usando template determinístico.", self.name, exc)
+            return None
 
 
 class GeminiProvider:
@@ -243,8 +324,7 @@ class GeminiProvider:
         self._transport = transport
         self._fallback = OfflineProvider()
 
-    def generate(self, question: str, chunks: list[Chunk], mode: Mode) -> ProviderOutput:
-        system_prompt, user_prompt = _build_prompts(question, chunks, mode)
+    def _call_gemini_json(self, system_prompt: str, user_prompt: str) -> tuple[str, int]:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self._model}:generateContent"
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
@@ -258,21 +338,63 @@ class GeminiProvider:
             "x-goog-api-key": self._api_key,
             "Content-Type": "application/json",
         }
+        with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+            resp = client.post(url, json=payload, headers=headers)
+            resp.raise_for_status()
+            body = resp.json()
 
+        raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
+        tokens = int(body.get("usageMetadata", {}).get("totalTokenCount", 0)) or (
+            estimate_tokens(system_prompt + user_prompt) + estimate_tokens(raw_text)
+        )
+        return raw_text, tokens
+
+    def generate(self, question: str, chunks: list[Chunk], mode: Mode) -> ProviderOutput:
+        system_prompt, user_prompt = _build_prompts(question, chunks, mode)
         try:
-            with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-                resp = client.post(url, json=payload, headers=headers)
-                resp.raise_for_status()
-                body = resp.json()
-
-            raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
-            messages, sources = _parse_structured_response(raw_text, chunks, mode)
-            tokens = int(body.get("usageMetadata", {}).get("totalTokenCount", 0)) or (
-                estimate_tokens(system_prompt + user_prompt) + estimate_tokens(raw_text)
+            raw_text, tokens = self._call_gemini_json(system_prompt, user_prompt)
+            messages, sources = _parse_structured_response(
+                raw_text, chunks[0].text, chunks[0].source, mode
             )
-            return ProviderOutput(resposta=messages, fontes_usadas=sources, tokens_estimados=tokens)
-        except Exception:
-            return self._fallback.generate(question, chunks, mode)
+            return ProviderOutput(
+                resposta=messages,
+                fontes_usadas=sources,
+                tokens_estimados=tokens,
+                provider_usado=self.name,
+            )
+        except Exception as exc:
+            logger.warning("Provider 'gemini' falhou (%s); degradando para offline (fallback).", exc)
+            fb = self._fallback.generate(question, chunks, mode)
+            return ProviderOutput(
+                resposta=fb.resposta,
+                fontes_usadas=fb.fontes_usadas,
+                tokens_estimados=fb.tokens_estimados,
+                provider_usado=FALLBACK_PROVIDER_NAME,
+            )
+
+    def generate_from_mcp(
+        self,
+        question: str,
+        tool_name: str,
+        data: dict[str, Any],
+        mode: Mode,
+    ) -> ProviderOutput | None:
+        system_prompt, user_prompt = _build_mcp_prompts(question, tool_name, data, mode)
+        source = f"mcp:loja-tools/{tool_name}"
+        try:
+            raw_text, tokens = self._call_gemini_json(system_prompt, user_prompt)
+            messages, _ = _parse_structured_response(raw_text, "", source, mode)
+            if not messages or not messages[0]:
+                return None
+            return ProviderOutput(
+                resposta=messages,
+                fontes_usadas=[source],
+                tokens_estimados=tokens,
+                provider_usado=self.name,
+            )
+        except Exception as exc:
+            logger.warning("Provider 'gemini' falhou no MCP (%s); usando template determinístico.", exc)
+            return None
 
 
 def _require_env_key(env_var: str, provider_name: str) -> str:

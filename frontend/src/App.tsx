@@ -41,7 +41,16 @@ export default function App() {
       });
 
       if (!response.ok) {
-        throw new Error(`Falha ao consultar API (/compare respondeu ${response.status}).`);
+        let detail = `Falha ao consultar API (/compare respondeu ${response.status}).`;
+        try {
+          const errBody = await response.json();
+          if (typeof errBody?.detail === "string") {
+            detail = errBody.detail;
+          }
+        } catch {
+          // mantém mensagem padrão se resposta não for JSON
+        }
+        throw new Error(detail);
       }
 
       const payload: CompareResponse = await response.json();

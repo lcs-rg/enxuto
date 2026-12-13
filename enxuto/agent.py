@@ -74,7 +74,7 @@ def generate_grounded_response(
         fontes_usadas=grounded_sources,
         tokens_estimados=output.tokens_estimados,
         mode=mode,
-        provider=provider.name,
+        provider=output.provider_usado or provider.name,
         pii_mascarado=pii_mascarado,
     )
 

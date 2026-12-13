@@ -1,3 +1,4 @@
+import re
 from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -10,7 +11,13 @@ from enxuto.agent import (
 from enxuto.chunking import Chunk
 from enxuto.pii import mask_pii
 from enxuto.pricing import CostEstimate, DEFAULT_USD_TO_BRL, calculate_cost
-from enxuto.providers import LLMProvider, Mode, OfflineProvider, estimate_tokens
+from enxuto.providers import (
+    FALLBACK_PROVIDER_NAME,
+    LLMProvider,
+    Mode,
+    OfflineProvider,
+    estimate_tokens,
+)
 from enxuto.retrieval import Retriever
 from mcp_server.client import LojaToolsMCPClient, detect_tool_intent
 
@@ -103,6 +110,46 @@ def _format_mcp_messages(
     ]
 
 
+def _validate_mcp_factual_fidelity(
+    messages: list[str],
+    tool_name: str,
+    data: dict[str, Any],
+) -> bool:
+    """Garante que códigos e números críticos do JSON MCP apareçam exatos na saída do LLM."""
+    full_text = " ".join(messages)
+    if not full_text.strip():
+        return False
+
+    if tool_name == "consultar_pedido":
+        code = str(data.get("codigo_pedido", "")).strip()
+        if code and code.upper() not in full_text.upper():
+            return False
+
+        if data.get("encontrado"):
+            rastreio = str(data.get("rastreio", "")).strip()
+            # Códigos de rastreio com dígitos (ex.: BR987654321AUR, RET-5290-SP) precisam bater exatos
+            if any(ch.isdigit() for ch in rastreio) and rastreio.upper() not in full_text.upper():
+                return False
+
+            # Números de prazo ou datas na previsão (ex.: "2", "10/12/2026") precisam aparecer exatos
+            for num in re.findall(r"\d+(?:/\d+)*", str(data.get("previsao", ""))):
+                if num not in full_text:
+                    return False
+        return True
+
+    # verificar_estoque
+    tamanho = str(data.get("tamanho", "")).strip()
+    if tamanho and not re.search(rf"\b{re.escape(tamanho)}\b", full_text, re.IGNORECASE):
+        return False
+
+    if data.get("disponivel"):
+        qty = str(data.get("quantidade", "")).strip()
+        if qty and not re.search(rf"\b{re.escape(qty)}\b", full_text):
+            return False
+
+    return True
+
+
 def build_enxuto_graph(
     retriever: Retriever,
     provider: LLMProvider,
@@ -149,13 +196,45 @@ def build_enxuto_graph(
     def geracao_mcp_node(state: EnxutoState) -> dict[str, Any]:
         tool_name = str(state["ferramenta_mcp"])
         data = state["dados_mcp"] or {}
+        source = f"mcp:loja-tools/{tool_name}"
+
+        # O provider decide o caminho: quando ao vivo (ex.: Groq), redige sobre o JSON MCP
+        # e passa pelo guardião factual determinístico; se falhar, cai no template exato.
+        if provider.name != "offline" and hasattr(provider, "generate_from_mcp"):
+            llm_out = provider.generate_from_mcp(
+                question=state["pergunta"],
+                tool_name=tool_name,
+                data=data,
+                mode=state["modo"],
+            )
+            if llm_out is not None and _validate_mcp_factual_fidelity(llm_out.resposta, tool_name, data):
+                return {
+                    "resposta": llm_out.resposta,
+                    "encontrou": True,
+                    "fontes_usadas": [source],
+                    "tokens_estimados": llm_out.tokens_estimados,
+                    "provider": llm_out.provider_usado,
+                    "usou_mcp": True,
+                }
+            # LLM falhou na rede ou alterou/omitiu código ou número -> fallback determinístico honesto
+            fallback_msgs = _format_mcp_messages(tool_name=tool_name, data=data, mode=state["modo"])
+            return {
+                "resposta": fallback_msgs,
+                "encontrou": True,
+                "fontes_usadas": [source],
+                "tokens_estimados": estimate_tokens(state["pergunta"] + "\n" + "\n".join(fallback_msgs)),
+                "provider": FALLBACK_PROVIDER_NAME,
+                "usou_mcp": True,
+            }
+
         messages = _format_mcp_messages(tool_name=tool_name, data=data, mode=state["modo"])
         tokens = estimate_tokens(state["pergunta"] + "\n" + "\n".join(messages))
         return {
             "resposta": messages,
             "encontrou": True,
-            "fontes_usadas": [f"mcp:loja-tools/{tool_name}"],
+            "fontes_usadas": [source],
             "tokens_estimados": tokens,
+            "provider": provider.name,
             "usou_mcp": True,
         }
 
@@ -186,6 +265,7 @@ def build_enxuto_graph(
             "encontrou": reply.encontrou,
             "fontes_usadas": reply.fontes_usadas,
             "tokens_estimados": reply.tokens_estimados,
+            "provider": reply.provider,
         }
 
     def nao_encontrou_node(state: EnxutoState) -> dict[str, Any]:
@@ -199,6 +279,7 @@ def build_enxuto_graph(
             "encontrou": reply.encontrou,
             "fontes_usadas": reply.fontes_usadas,
             "tokens_estimados": reply.tokens_estimados,
+            "provider": reply.provider,
         }
 
     def medicao_custo_node(state: EnxutoState) -> dict[str, Any]:

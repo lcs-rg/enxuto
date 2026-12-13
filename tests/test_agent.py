@@ -190,5 +190,6 @@ def test_live_provider_falls_back_to_offline_on_network_error(
     result = runner.reply("Vocês dão desconto pagando no Pix?", mode="enxuto")
 
     assert result.encontrou is True
+    assert result.provider == "offline (fallback)"
     assert len(result.resposta) == 1
     assert result.fontes_usadas == ["pagamento-e-pix.md"]

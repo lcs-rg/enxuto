@@ -64,3 +64,21 @@ def test_get_compare_serves_html_page(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
+
+
+def test_post_compare_enforces_rate_limit_per_ip() -> None:
+    """POST /compare limita requisições por IP (respeitando X-Forwarded-For) devolvendo 429."""
+    offline_transport = httpx.MockTransport(lambda req: (_ for _ in ()).throw(httpx.ConnectError("offline")))
+    fx = ExchangeRateProvider(fallback_rate=5.80, transport=offline_transport)
+    limited_client = TestClient(create_app(exchange_provider=fx, rate_limit_per_minute=2))
+
+    headers_ip_a = {"X-Forwarded-For": "203.0.113.10"}
+    headers_ip_b = {"X-Forwarded-For": "203.0.113.20"}
+    payload = {"pergunta": "Existe algum cupom de desconto para primeira compra?"}
+
+    assert limited_client.post("/compare", json=payload, headers=headers_ip_a).status_code == 200
+    assert limited_client.post("/compare", json=payload, headers=headers_ip_a).status_code == 200
+    blocked = limited_client.post("/compare", json=payload, headers=headers_ip_a)
+    assert blocked.status_code == 429
+    # Outro IP continua passando normalmente
+    assert limited_client.post("/compare", json=payload, headers=headers_ip_b).status_code == 200

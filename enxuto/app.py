@@ -1,8 +1,11 @@
+from collections import defaultdict, deque
+import os
 from pathlib import Path
+import time
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -10,19 +13,49 @@ from pydantic import BaseModel, Field
 from enxuto.chunking import load_and_chunk_kb
 from enxuto.graph import EnxutoGraphRunner
 from enxuto.pricing import ExchangeRateProvider, compare_costs
-from enxuto.providers import get_provider
+from enxuto.providers import FALLBACK_PROVIDER_NAME, get_provider
 from enxuto.retrieval import Retriever
 
 load_dotenv()
 
 DEFAULT_KB_DIR = Path(__file__).resolve().parent.parent / "kb"
 DEFAULT_FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+DEFAULT_RATE_LIMIT_PER_MINUTE = 20
 
 
 class CompareRequest(BaseModel):
     """Entrada do endpoint POST /compare."""
 
     pergunta: str = Field(..., min_length=1, description="Pergunta do cliente para comparar os dois modos.")
+
+
+class _IPRateLimiter:
+    """Rate limiter enxuto por IP em janela deslizante de 60s para proteger o deploy público."""
+
+    def __init__(self, max_requests: int = DEFAULT_RATE_LIMIT_PER_MINUTE, window_seconds: float = 60.0) -> None:
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def allow(self, ip: str) -> bool:
+        if self.max_requests <= 0:
+            return True
+        now = time.monotonic()
+        bucket = self._hits[ip]
+        while bucket and (now - bucket[0]) >= self.window_seconds:
+            bucket.popleft()
+        if len(bucket) >= self.max_requests:
+            return False
+        bucket.append(now)
+        return True
+
+
+def _resolve_client_ip(request: Request) -> str:
+    """Respeita X-Forwarded-For (proxy do Hugging Face Spaces / Render) com fallback para client.host."""
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
 
 
 def _fallback_html() -> str:
@@ -40,6 +73,7 @@ def create_app(
     runner: EnxutoGraphRunner | None = None,
     exchange_provider: ExchangeRateProvider | None = None,
     frontend_dist: Path | None = None,
+    rate_limit_per_minute: int | None = None,
 ) -> FastAPI:
     """Cria a aplicação FastAPI orquestrada pelo grafo LangGraph."""
     active_runner = runner or EnxutoGraphRunner(
@@ -48,6 +82,12 @@ def create_app(
     )
     active_fx = exchange_provider or ExchangeRateProvider()
     dist_dir = frontend_dist or DEFAULT_FRONTEND_DIST
+    limit = (
+        rate_limit_per_minute
+        if rate_limit_per_minute is not None
+        else int(os.getenv("RATE_LIMIT_PER_MINUTE", str(DEFAULT_RATE_LIMIT_PER_MINUTE)))
+    )
+    limiter = _IPRateLimiter(max_requests=limit)
 
     api = FastAPI(title="Enxuto — Comparador de Custo por Mensagem")
 
@@ -60,7 +100,14 @@ def create_app(
         return {"status": "ok", "provider": active_runner.provider.name}
 
     @api.post("/compare")
-    def compare(payload: CompareRequest) -> dict[str, Any]:
+    def compare(payload: CompareRequest, request: Request) -> dict[str, Any]:
+        client_ip = _resolve_client_ip(request)
+        if not limiter.allow(client_ip):
+            raise HTTPException(
+                status_code=429,
+                detail="Limite de requisições por minuto atingido para este IP. Aguarde alguns segundos e tente novamente.",
+            )
+
         question = payload.pergunta.strip()
         fx = active_fx.get_rate()
 
@@ -71,10 +118,21 @@ def create_app(
         enxuto_cost = enxuto_state["custo"]
         savings = compare_costs(verboso=verboso_cost, enxuto=enxuto_cost)
 
+        # Transparência real: se qualquer modo degradou para fallback, reporta explicitamente
+        used_providers = {
+            verboso_state.get("provider", active_runner.provider.name),
+            enxuto_state.get("provider", active_runner.provider.name),
+        }
+        effective_provider = (
+            FALLBACK_PROVIDER_NAME
+            if FALLBACK_PROVIDER_NAME in used_providers
+            else enxuto_state.get("provider", active_runner.provider.name)
+        )
+
         return {
             "encontrou": enxuto_state["encontrou"],
             "fontes_usadas": enxuto_state["fontes_usadas"],
-            "provider": active_runner.provider.name,
+            "provider": effective_provider,
             "usd_to_brl": fx.rate,
             "cambio_fonte": fx.fonte,
             "usou_mcp": enxuto_state.get("usou_mcp", False),
