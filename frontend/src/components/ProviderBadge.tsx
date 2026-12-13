@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 interface ProviderBadgeProps {
   provider: string;
   usdToBrl?: number;
@@ -10,7 +12,11 @@ const CAMBIO_LABEL: Record<string, string> = {
   configurado: "câmbio configurado",
 };
 
-export function ProviderBadge({ provider, usdToBrl, cambioFonte }: ProviderBadgeProps) {
+export const ProviderBadge = memo(function ProviderBadge({
+  provider,
+  usdToBrl,
+  cambioFonte,
+}: ProviderBadgeProps) {
   const isFallback = provider.toLowerCase().includes("fallback");
   const isLive = provider !== "offline" && !isFallback;
 
@@ -31,13 +37,17 @@ export function ProviderBadge({ provider, usdToBrl, cambioFonte }: ProviderBadge
           ].join(" ")}
           aria-hidden="true"
         />
-        Provider: <strong className="uppercase tracking-wide">{provider}</strong>
+        <span>Provider:</span>
+        <strong translate="no" className="uppercase tracking-wide">
+          {provider}
+        </strong>
       </span>
-      {usdToBrl !== undefined && cambioFonte && (
-        <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-blip-light/95 ring-1 ring-white/15 tabular-nums">
-          US$ 1 = R$ {usdToBrl.toFixed(2).replace(".", ",")} ({CAMBIO_LABEL[cambioFonte]})
+      {usdToBrl !== undefined && Boolean(cambioFonte) ? (
+        <span className="inline-flex items-center rounded-full bg-white/10 px-3 py-1 text-blip-light ring-1 ring-white/15 tabular-nums">
+          US$&nbsp;1 = R$&nbsp;{usdToBrl.toFixed(2).replace(".", ",")} (
+          {CAMBIO_LABEL[cambioFonte!]})
         </span>
-      )}
+      ) : null}
     </div>
   );
-}
+});

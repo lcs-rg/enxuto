@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 interface QuestionChip {
   label: string;
   question: string;
@@ -65,16 +67,25 @@ interface QuestionChipsProps {
   onSelect: (question: string) => void;
 }
 
-export function QuestionChips({ activeQuestion, onSelect }: QuestionChipsProps) {
+export const QuestionChips = memo(function QuestionChips({
+  activeQuestion,
+  onSelect,
+}: QuestionChipsProps) {
+  const normalizedActive = activeQuestion.trim();
+
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5" role="group" aria-label="Trilhas de demonstração">
+    <div
+      className="flex flex-wrap items-center gap-x-5 gap-y-2.5"
+      role="group"
+      aria-label="Trilhas de demonstração"
+    >
       {CHIP_GROUPS.map((group) => (
-        <div key={group.title} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-bold uppercase tracking-wider text-neutral-800 mr-1">
+        <div key={group.title} className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-neutral-800 mr-0.5">
             {group.title}
           </span>
           {group.chips.map((chip) => {
-            const isSelected = activeQuestion.trim() === chip.question;
+            const isSelected = normalizedActive === chip.question;
             const toneClass =
               group.tone === "guardrail"
                 ? "bg-white text-blip-night ring-1 ring-neutral-400 hover:ring-blip-action hover:bg-blip-light/25"
@@ -83,14 +94,14 @@ export function QuestionChips({ activeQuestion, onSelect }: QuestionChipsProps) 
                   : "bg-blip-light/50 text-blip-night ring-1 ring-blip-light hover:bg-blip-light/90";
 
             return (
-              /* Ação frequente: sem animação de clique/hover; foco por teclado nítido; nunca bloqueia interrupção */
+              /* Ação frequente: sem animação de clique/hover; foco por teclado nítido; alvo confortável */
               <button
                 key={chip.label}
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelect(chip.question)}
                 className={[
-                  "min-h-[34px] rounded-full px-3 py-1 text-xs sm:text-sm font-medium cursor-pointer",
+                  "min-h-[38px] sm:min-h-[36px] rounded-full px-3.5 py-1.5 text-xs sm:text-sm font-medium cursor-pointer",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blip-action focus-visible:ring-offset-2",
                   isSelected ? "bg-blip-action text-white ring-2 ring-blip-dark" : toneClass,
                 ].join(" ")}
@@ -103,4 +114,4 @@ export function QuestionChips({ activeQuestion, onSelect }: QuestionChipsProps) 
       ))}
     </div>
   );
-}
+});
