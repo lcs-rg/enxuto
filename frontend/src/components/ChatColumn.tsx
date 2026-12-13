@@ -51,7 +51,7 @@ export function ChatColumn({
       >
         <div>
           <h2 className="text-base sm:text-lg font-bold tracking-tight">{title}</h2>
-          <p className="text-xs text-white/80">{subtitle}</p>
+          <p className="text-xs text-white/95">{subtitle}</p>
         </div>
         <span
           className={[
@@ -103,7 +103,7 @@ export function ChatColumn({
         <div className="flex justify-end">
           <div className="max-w-[85%] rounded-2xl rounded-tr-sm bg-blip-night px-4 py-2 text-sm text-white">
             <p>{question}</p>
-            <div className="mt-1 text-right text-[11px] text-blip-light/90 tabular-nums">
+            <div className="mt-1 text-right text-xs text-white/95 tabular-nums">
               Cliente · {timestamp}
             </div>
           </div>
@@ -144,8 +144,8 @@ export function ChatColumn({
       </div>
 
       {/* Rodapé de grounding: apenas fontes usadas */}
-      <footer className="border-t border-neutral-200 bg-white px-5 py-2.5 text-xs text-neutral-700">
-        <span className="font-semibold text-neutral-900">Fontes usadas: </span>
+      <footer className="border-t border-neutral-200 bg-white px-5 py-2.5 text-xs text-neutral-800">
+        <span className="font-semibold text-[#141414]">Fontes usadas: </span>
         {showSkeleton ? (
           <span className="inline-block h-3.5 w-36 align-middle rounded bg-neutral-200 animate-skeleton ml-1" />
         ) : fontesUsadas.length > 0 ? (
@@ -153,14 +153,14 @@ export function ChatColumn({
             {fontesUsadas.map((source) => (
               <code
                 key={source}
-                className="rounded bg-blip-light/55 px-2 py-0.5 font-mono text-[12px] text-blip-night"
+                className="rounded bg-blip-light/65 px-2 py-0.5 font-mono text-[12px] font-medium text-blip-night"
               >
                 {source}
               </code>
             ))}
           </span>
         ) : (
-          <span className="text-neutral-700">Nenhuma (bloqueado pelo Portão RAG)</span>
+          <span className="font-medium text-neutral-800">Nenhuma (bloqueado pelo Portão RAG)</span>
         )}
       </footer>
     </section>

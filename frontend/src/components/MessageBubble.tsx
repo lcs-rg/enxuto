@@ -22,7 +22,7 @@ export function MessageBubble({ text, timestamp, accent, index, total }: Message
       ].join(" ")}
     >
       <p className="whitespace-pre-line">{text}</p>
-      <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-neutral-700 tabular-nums">
+      <div className="mt-1.5 flex items-center justify-between gap-3 text-xs font-medium text-neutral-800 tabular-nums">
         <span>
           Msg {index + 1} de {total}
         </span>

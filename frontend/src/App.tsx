@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { ChatColumn } from "./components/ChatColumn";
 import { MetricsCard } from "./components/MetricsCard";
@@ -127,6 +127,13 @@ export default function App() {
     void runCompare(question);
   }
 
+  function handleTextareaKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void runCompare(question);
+    }
+  }
+
   function handleChipSelect(chipQuestion: string) {
     setQuestion(chipQuestion);
     void runCompare(chipQuestion);
@@ -169,22 +176,23 @@ export default function App() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-4 space-y-4">
         {/* 2. Entrada + 3 mini-trilhas de chips (Lei de Hick + Lei de Fitts) */}
         <section className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-xs space-y-3">
-          <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-2.5">
+          <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row sm:items-end gap-2.5">
             <label htmlFor="pergunta-input" className="sr-only">
               Pergunta do cliente
             </label>
-            <input
+            <textarea
               id="pergunta-input"
-              type="text"
+              rows={2}
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
-              placeholder="Digite uma pergunta para a Loja Aurora..."
-              className="min-h-[44px] flex-1 rounded-xl border border-neutral-300 bg-[#F5F5F5] px-4 py-2.5 text-base text-[#141414] focus:border-blip-action focus:bg-white focus:outline-none focus:ring-2 focus:ring-blip-light"
+              onKeyDown={handleTextareaKeyDown}
+              placeholder="Digite uma pergunta para a Loja Aurora... (Enter para enviar)"
+              className="min-h-[56px] flex-1 resize-y rounded-xl border border-neutral-300 bg-[#F5F5F5] px-4 py-2.5 text-base leading-snug text-[#141414] placeholder:text-neutral-600 focus:border-blip-action focus:bg-white focus:outline-none focus:ring-2 focus:ring-blip-light"
             />
             <button
               type="submit"
               disabled={!question.trim()}
-              className="min-h-[44px] rounded-xl bg-blip-action px-6 py-2.5 text-base font-bold text-white shadow-xs hover:bg-blip-dark cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blip-action focus-visible:ring-offset-2"
+              className="min-h-[48px] shrink-0 rounded-xl bg-blip-action px-6 py-2.5 text-base font-bold text-white shadow-xs hover:bg-blip-dark cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blip-action focus-visible:ring-offset-2"
             >
               {loading ? "Comparando..." : "Comparar modos"}
             </button>
@@ -216,7 +224,7 @@ export default function App() {
         {/* 3 & 4. Duas colunas lado a lado + cartões de métricas (esmaece resultado anterior durante loading) */}
         {(result || showSkeleton) && (
           <div className={loading && !showSkeleton ? "space-y-4 opacity-45 transition-opacity duration-150" : "space-y-4"}>
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
               <div className="flex flex-col gap-3">
                 <ChatColumn
                   title="Modo Verboso"
@@ -292,7 +300,7 @@ export default function App() {
       </main>
 
       {/* Rodapé de transparência e não afiliação */}
-      <footer className="border-t border-neutral-200 bg-white py-3 px-5 text-center text-xs text-neutral-700">
+      <footer className="border-t border-neutral-200 bg-white py-3 px-5 text-center text-xs font-medium text-neutral-800">
         Enxuto — Projeto independente de estudo sobre eficiência em agentes conversacionais, sem
         afiliação com a Blip ou com a Meta. Todos os dados da Loja Aurora são fictícios.
       </footer>

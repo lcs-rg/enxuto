@@ -70,7 +70,7 @@ export function QuestionChips({ activeQuestion, onSelect }: QuestionChipsProps) 
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5" role="group" aria-label="Trilhas de demonstração">
       {CHIP_GROUPS.map((group) => (
         <div key={group.title} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 mr-1">
+          <span className="text-xs font-bold uppercase tracking-wider text-neutral-800 mr-1">
             {group.title}
           </span>
           {group.chips.map((chip) => {
