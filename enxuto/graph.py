@@ -8,6 +8,7 @@ from enxuto.agent import (
     generate_grounded_response,
 )
 from enxuto.chunking import Chunk
+from enxuto.pii import mask_pii
 from enxuto.pricing import CostEstimate, DEFAULT_USD_TO_BRL, calculate_cost
 from enxuto.providers import LLMProvider, Mode, OfflineProvider
 from enxuto.retrieval import Retriever
@@ -31,10 +32,18 @@ class EnxutoState(TypedDict, total=False):
 
 
 def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
-    """Monta o grafo explícito: retrieval -> [portão RAG] -> geracao|nao_encontrou -> medicao_custo.
+    """Monta o grafo explícito: mask_pii -> retrieval -> [portão RAG] -> geracao|nao_encontrou -> medicao_custo.
 
     Sem checkpointer nem persistência no MVP: os nós apenas chamam as funções puras já testadas.
     """
+
+    def mask_pii_node(state: EnxutoState) -> dict:
+        # Nó determinístico na entrada: dado sensível nunca chega ao retrieval nem ao LLM
+        pii = mask_pii(state["pergunta"])
+        return {
+            "pergunta": pii.masked_text,
+            "pii_mascarado": pii.pii_mascarado,
+        }
 
     def retrieval_node(state: EnxutoState) -> dict:
         results = retriever.search(state["pergunta"])
@@ -44,7 +53,6 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
             "encontrou": bool(chunks),
             "provider": provider.name,
             "usou_mcp": False,
-            "pii_mascarado": False,
         }
 
     def rag_gate_edge(state: EnxutoState) -> Literal["geracao", "nao_encontrou"]:
@@ -83,12 +91,14 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
         return {"custo": cost}
 
     graph = StateGraph(EnxutoState)
+    graph.add_node("mask_pii", mask_pii_node)
     graph.add_node("retrieval", retrieval_node)
     graph.add_node("geracao", geracao_node)
     graph.add_node("nao_encontrou", nao_encontrou_node)
     graph.add_node("medicao_custo", medicao_custo_node)
 
-    graph.add_edge(START, "retrieval")
+    graph.add_edge(START, "mask_pii")
+    graph.add_edge("mask_pii", "retrieval")
     graph.add_conditional_edges(
         "retrieval",
         rag_gate_edge,

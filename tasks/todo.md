@@ -175,7 +175,7 @@
 
 ## Checkpoint 3: After Tasks 5–6
 - [x] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
-- [ ] Decidir com o Lucas a execução da Etapa 7a (PII) e da Etapa 7b (MCP — opcional) conforme o prazo da entrevista
+- [x] Decidir com o Lucas a execução da Etapa 7a (PII) e da Etapa 7b (MCP — opcional) conforme o prazo da entrevista
 
 ---
 
@@ -184,14 +184,14 @@
 **Description:** Implementar `enxuto/pii.py` em Python puro (zero nova dependência) mascarando CPF, cartão, e-mail e telefone via regex antes do retrieval e de qualquer chamada de LLM, preservando códigos de pedido no padrão `AUR-XXXX`; conectar como nó inicial do grafo `enxuto/graph.py` e expor `pii_mascarado` no `/compare` com selo discreto no front.
 
 **Acceptance criteria:**
-- [ ] `mask_pii(text)` mascara CPF, cartão, e-mail e telefone (`[CPF]`, `[CARTAO]`, `[EMAIL]`, `[TELEFONE]`) e retorna `(texto_mascarado, pii_mascarado)`.
-- [ ] Código de pedido `AUR-1042` **não** é mascarado (zero falso positivo).
-- [ ] O nó inicial do grafo mascara a pergunta antes do retrieval/LLM e o front exibe selo discreto quando `pii_mascarado=true`.
+- [x] `mask_pii(text)` mascara CPF, cartão, e-mail e telefone (`[CPF]`, `[CARTAO]`, `[EMAIL]`, `[TELEFONE]`) e retorna `(texto_mascarado, pii_mascarado)`.
+- [x] Código de pedido `AUR-1042` **não** é mascarado (zero falso positivo).
+- [x] O nó inicial do grafo mascara a pergunta antes do retrieval/LLM e o front exibe selo discreto quando `pii_mascarado=true`.
 
 **Verification:**
-- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_pii.py -v`
-- [ ] Regressão: `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Commit da Etapa 7a + push para `origin/main`
+- [x] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_pii.py -v`
+- [x] Regressão: `.\.venv\Scripts\python.exe -m pytest -v`
+- [x] Commit da Etapa 7a + push para `origin/main`
 
 **Dependencies:** Task 6
 

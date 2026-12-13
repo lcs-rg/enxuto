@@ -87,7 +87,7 @@ Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportam
 - [x] Demo continua 100% funcional offline e pronta para chave real no `.env` local
 
 ### Phase 4: Camadas Opcionais & Acabamento para Entrevista
-- [ ] **Task 7a:** `enxuto/pii.py` (mascaramento determinístico de CPF, cartão, e-mail e telefone preservando códigos `AUR-XXXX`) + nó inicial no grafo + `pii_mascarado` no `/compare` *(Seam 6a)*
+- [x] **Task 7a:** `enxuto/pii.py` (mascaramento determinístico de CPF, cartão, e-mail e telefone preservando códigos `AUR-XXXX`) + nó inicial no grafo + `pii_mascarado` no `/compare` *(Seam 6a)*
 - [ ] **Task 7b *(opcional — primeiro corte se o tempo apertar)*:** `mcp_server/loja_tools.py` (`consultar_pedido`, `verificar_estoque` via `stdio`) + nó de ferramenta no grafo + selo `"consultou via MCP"` no front + fallback seguro *(Seam 6b)*
 - [ ] **Task 8:** `README.md` (história, dados de Qualidade das Conversas / tarifas BR e Espanha, tabela de arquivos em 1 frase, setup e roteiro de demo de 2 minutos) + revisão final
 
