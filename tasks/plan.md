@@ -62,12 +62,12 @@ Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportam
 
 ### Phase 1: Base & Retrieval (Fundação RAG)
 - [x] **Task 1:** Setup `.venv` + `requirements.txt` + `.env.example` + `kb/` (16 tópicos Loja Aurora) + `enxuto/chunking.py` *(Seam 1)*
-- [ ] **Task 2:** `enxuto/retrieval.py` em Python puro (BM25 + TF-IDF + RRF + calibração empírica + Portão RAG) *(Seam 2)*
+- [x] **Task 2:** `enxuto/retrieval.py` em Python puro (BM25 + TF-IDF + RRF + calibração empírica + Portão RAG) *(Seam 2)*
 
 ### Checkpoint 1: Fundação RAG Validada
-- [ ] `.\.venv\Scripts\python.exe -m pytest tests/test_chunking.py tests/test_retrieval.py -v` passa 100%
-- [ ] Scores *on-topic* vs *off-topic* documentados no código justificando `LOCAL_TFIDF_THRESHOLD`
-- [ ] Commits das Etapas 1 e 2 sincronizados em `origin/main`
+- [x] `.\.venv\Scripts\python.exe -m pytest tests/test_chunking.py tests/test_retrieval.py -v` passa 100%
+- [x] Scores *on-topic* vs *off-topic* documentados no código justificando `LOCAL_TFIDF_THRESHOLD`
+- [x] Commits das Etapas 1 e 2 sincronizados em `origin/main`
 
 ### Phase 2: Agente, Custo & Tela React `/compare` (Demo Offline Completa)
 - [ ] **Task 3:** `enxuto/providers.py` (`offline` padrão) + `enxuto/agent.py` (`verboso` vs `enxuto` + saída estruturada + Portão RAG) *(Seam 3)*

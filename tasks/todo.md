@@ -38,14 +38,14 @@
 **Description:** Implementar em Python puro `enxuto/retrieval.py` combinando BM25 (`k1=1.2, b=0.75`) e TF-IDF (cosseno como *stand-in* local de embeddings densos), fusão por RRF (`k=60`, `TOP_K=3`), e o Portão RAG com `LOCAL_TFIDF_THRESHOLD` calibrado empiricamente (mantendo `PROD_EMBEDDING_THRESHOLD = 0.70` documentado como referência da MC1 e nota sobre embeddings reais + `pgvector` em produção).
 
 **Acceptance criteria:**
-- [ ] BM25 (`k1=1.2, b=0.75`), TF-IDF cosseno e RRF (`k=60`) implementados em Python puro sem `scikit-learn` nem `rank-bm25`.
-- [ ] Bateria empírica *on-topic* vs *off-topic* executada sobre `kb/` com scores observados registrados em comentário no `enxuto/retrieval.py`.
-- [ ] `Retriever.search(query)` retorna até `TOP_K=3` resultados para perguntas da base e lista vazia (Portão RAG acionado) para perguntas fora de escopo.
+- [x] BM25 (`k1=1.2, b=0.75`), TF-IDF cosseno e RRF (`k=60`) implementados em Python puro sem `scikit-learn` nem `rank-bm25`.
+- [x] Bateria empírica *on-topic* vs *off-topic* executada sobre `kb/` com scores observados registrados em comentário no `enxuto/retrieval.py`.
+- [x] `Retriever.search(query)` retorna até `TOP_K=3` resultados para perguntas da base e lista vazia (Portão RAG acionado) para perguntas fora de escopo.
 
 **Verification:**
-- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_retrieval.py -v`
-- [ ] Regressão: `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Commit da Etapa 2 + push para `origin/main`
+- [x] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_retrieval.py -v`
+- [x] Regressão: `.\.venv\Scripts\python.exe -m pytest -v`
+- [x] Commit da Etapa 2 + push para `origin/main`
 
 **Dependencies:** Task 1
 
@@ -58,8 +58,8 @@
 ---
 
 ## Checkpoint 1: After Tasks 1–2
-- [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
-- [ ] Scores *on-topic* vs *off-topic* validados com margem segura para `LOCAL_TFIDF_THRESHOLD`
+- [x] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
+- [x] Scores *on-topic* vs *off-topic* validados com margem segura para `LOCAL_TFIDF_THRESHOLD`
 - [ ] Revisar com o Lucas antes de avançar para a Etapa 3
 
 ---
