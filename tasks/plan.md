@@ -70,7 +70,7 @@ Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportam
 - [x] Commits das Etapas 1 e 2 sincronizados em `origin/main`
 
 ### Phase 2: Agente, Custo & Tela React `/compare` (Demo Offline Completa)
-- [ ] **Task 3:** `enxuto/providers.py` (`offline` padrão) + `enxuto/agent.py` (`verboso` vs `enxuto` + saída estruturada + Portão RAG) *(Seam 3)*
+- [x] **Task 3:** `enxuto/providers.py` (`offline` padrão) + `enxuto/agent.py` (`verboso` vs `enxuto` + saída estruturada + Portão RAG) *(Seam 3)*
 - [ ] **Task 4:** `enxuto/pricing.py` (tarifas Meta + câmbio ao vivo com cache/fallback) + `enxuto/app.py` (`POST /compare` + estáticos) + `frontend/` (React + Vite + TS + Tailwind, 7 componentes, paleta Blip 2026) *(Seams 4 e 5)*
 
 ### Checkpoint 2: Demo Offline Ponta a Ponta

@@ -60,7 +60,7 @@
 ## Checkpoint 1: After Tasks 1–2
 - [x] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
 - [x] Scores *on-topic* vs *off-topic* validados com margem segura para `LOCAL_TFIDF_THRESHOLD`
-- [ ] Revisar com o Lucas antes de avançar para a Etapa 3
+- [x] Revisar com o Lucas antes de avançar para a Etapa 3
 
 ---
 
@@ -69,14 +69,14 @@
 **Description:** Criar `enxuto/providers.py` com a abstração `LLM_PROVIDER` e o provider `offline` padrão (zero rede, zero chave), e criar `enxuto/agent.py` em fluxo direto orquestrando retrieval → Portão RAG → modos `verboso` (~4 msgs) e `enxuto` (1 msg direta + fonte + próxima ação), sempre retornando `{resposta, encontrou, fontes_usadas}`.
 
 **Acceptance criteria:**
-- [ ] `Agent.reply(question, mode="enxuto")` retorna `encontrou=True`, exatamente 1 mensagem direta com fonte + próxima ação e apenas fontes realmente usadas em `fontes_usadas`.
-- [ ] `Agent.reply(question, mode="verboso")` retorna `encontrou=True` e 3–4 mensagens sobre a mesma base/fontes.
-- [ ] Para pergunta fora de escopo, o Portão RAG retorna mensagem fixa de "não encontrei" (`encontrou=False`, `fontes_usadas=[]`, `tokens=0`) e **não chama o provider**.
+- [x] `Agent.reply(question, mode="enxuto")` retorna `encontrou=True`, exatamente 1 mensagem direta com fonte + próxima ação e apenas fontes realmente usadas em `fontes_usadas`.
+- [x] `Agent.reply(question, mode="verboso")` retorna `encontrou=True` e 3–4 mensagens sobre a mesma base/fontes.
+- [x] Para pergunta fora de escopo, o Portão RAG retorna mensagem fixa de "não encontrei" (`encontrou=False`, `fontes_usadas=[]`, `tokens=0`) e **não chama o provider**.
 
 **Verification:**
-- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_agent.py -v`
-- [ ] Teste manual via CLI com 1 pergunta *on-topic* e 1 *off-topic*
-- [ ] Commit da Etapa 3 + push para `origin/main`
+- [x] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_agent.py -v`
+- [x] Teste manual via CLI com 1 pergunta *on-topic* e 1 *off-topic*
+- [x] Commit da Etapa 3 + push para `origin/main`
 
 **Dependencies:** Task 2
 
