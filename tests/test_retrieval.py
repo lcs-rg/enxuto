@@ -16,13 +16,14 @@ def retriever() -> Retriever:
     return Retriever(chunks)
 
 
-# Regressão explícita de TODOS os chips de base exibidos em frontend/src/components/QuestionChips.tsx
+# Regressão explícita de TODOS os chips de base (trilha Base + chips históricos)
 @pytest.mark.parametrize(
     ("chip_query", "expected_source"),
     [
         ("Comprei um vestido e ficou grande, como faço a troca de tamanho?", "troca-de-tamanho.md"),
         ("Como faço para rastrear meu pedido da Loja Aurora?", "rastreio-de-pedido.md"),
         ("Vocês dão desconto pagando no Pix? Quanto tempo vale o QR Code?", "pagamento-e-pix.md"),
+        ("Como funciona o cashback do Aurora Club?", "programa-fidelidade.md"),
         ("Existe algum cupom de desconto para primeira compra?", "cupom-de-desconto.md"),
         ("Os itens que deixei no carrinho ficam reservados?", "recuperacao-de-carrinho.md"),
     ],

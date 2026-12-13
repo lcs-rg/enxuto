@@ -7,8 +7,9 @@ from enxuto.pricing import ExchangeRateProvider
 
 
 @pytest.fixture()
-def client() -> TestClient:
-    """App de teste 100% offline usando transporte mockado (zero chamada de rede)."""
+def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """App de teste 100% offline isolado de qualquer .env local (zero chamada de rede)."""
+    monkeypatch.setenv("LLM_PROVIDER", "offline")
     offline_transport = httpx.MockTransport(lambda req: (_ for _ in ()).throw(httpx.ConnectError("offline")))
     fx = ExchangeRateProvider(fallback_rate=5.80, transport=offline_transport)
     app = create_app(exchange_provider=fx)
@@ -66,8 +67,9 @@ def test_get_compare_serves_html_page(client: TestClient) -> None:
     assert "text/html" in response.headers["content-type"]
 
 
-def test_post_compare_enforces_rate_limit_per_ip() -> None:
+def test_post_compare_enforces_rate_limit_per_ip(monkeypatch: pytest.MonkeyPatch) -> None:
     """POST /compare limita requisições por IP (respeitando X-Forwarded-For) devolvendo 429."""
+    monkeypatch.setenv("LLM_PROVIDER", "offline")
     offline_transport = httpx.MockTransport(lambda req: (_ for _ in ()).throw(httpx.ConnectError("offline")))
     fx = ExchangeRateProvider(fallback_rate=5.80, transport=offline_transport)
     limited_client = TestClient(create_app(exchange_provider=fx, rate_limit_per_minute=2))

@@ -8,17 +8,21 @@ interface MessageBubbleProps {
 
 export function MessageBubble({ text, timestamp, accent, index, total }: MessageBubbleProps) {
   const isEnxuto = accent === "enxuto";
+  /* Staggered entrance curto (45ms por balão, total <200ms) reforçando contraste 4 vs 1 */
+  const delayMs = Math.min(index * 45, 180);
+
   return (
     <div
+      style={{ animationDelay: `${delayMs}ms` }}
       className={[
-        "rounded-2xl rounded-tl-sm px-4 py-3 text-[15px] leading-relaxed shadow-xs border",
+        "animate-bubble-enter rounded-2xl rounded-tl-sm px-4 py-2.5 text-[15px] leading-relaxed border",
         isEnxuto
-          ? "bg-white border-blip-action/40 text-[#141414] ring-1 ring-blip-light"
-          : "bg-white border-neutral-200 text-[#141414]",
+          ? "bg-white border-blip-action/45 text-[#141414] shadow-xs"
+          : "bg-white border-neutral-200/90 text-[#141414]",
       ].join(" ")}
     >
       <p className="whitespace-pre-line">{text}</p>
-      <div className="mt-2 flex items-center justify-between gap-3 text-xs text-neutral-500 tabular-nums">
+      <div className="mt-1.5 flex items-center justify-between gap-3 text-[11px] text-neutral-500 tabular-nums">
         <span>
           Msg {index + 1} de {total}
         </span>

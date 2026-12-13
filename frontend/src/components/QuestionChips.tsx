@@ -1,89 +1,106 @@
 interface QuestionChip {
   label: string;
   question: string;
-  kind?: "kb" | "mcp" | "offtopic";
 }
 
-const EXAMPLE_QUESTIONS: QuestionChip[] = [
+interface ChipGroup {
+  title: string;
+  tone: "kb" | "mcp" | "guardrail";
+  chips: QuestionChip[];
+}
+
+/* Lei de Hick: 3 mini-trilhas claras separando o que cada clique demonstra na entrevista */
+const CHIP_GROUPS: ChipGroup[] = [
   {
-    label: "Troca de tamanho",
-    question: "Comprei um vestido e ficou grande, como faço a troca de tamanho?",
-    kind: "kb",
+    title: "Base (30 tópicos)",
+    tone: "kb",
+    chips: [
+      {
+        label: "Troca de tamanho",
+        question: "Comprei um vestido e ficou grande, como faço a troca de tamanho?",
+      },
+      {
+        label: "Pix e desconto",
+        question: "Vocês dão desconto pagando no Pix? Quanto tempo vale o QR Code?",
+      },
+      {
+        label: "Cashback Aurora Club",
+        question: "Como funciona o cashback do Aurora Club?",
+      },
+    ],
   },
   {
-    label: "Rastreio",
-    question: "Como faço para rastrear meu pedido da Loja Aurora?",
-    kind: "kb",
+    title: "MCP (Ação)",
+    tone: "mcp",
+    chips: [
+      {
+        label: "Pedido AUR-1042",
+        question: "Qual o status e rastreio do pedido AUR-1042?",
+      },
+      {
+        label: "Estoque Vestido M",
+        question: "Tem estoque do Vestido Midi Linho tamanho M?",
+      },
+    ],
   },
   {
-    label: "Pix e desconto",
-    question: "Vocês dão desconto pagando no Pix? Quanto tempo vale o QR Code?",
-    kind: "kb",
-  },
-  {
-    label: "Cupom",
-    question: "Existe algum cupom de desconto para primeira compra?",
-    kind: "kb",
-  },
-  {
-    label: "Carrinho",
-    question: "Os itens que deixei no carrinho ficam reservados?",
-    kind: "kb",
-  },
-  {
-    label: "Pedido AUR-1042 (MCP)",
-    question: "Qual o status e rastreio do pedido AUR-1042?",
-    kind: "mcp",
-  },
-  {
-    label: "Estoque Vestido M (MCP)",
-    question: "Tem estoque do Vestido Midi Linho tamanho M?",
-    kind: "mcp",
-  },
-  {
-    label: "Fora de escopo (Portão RAG)",
-    question: "Qual a previsão do tempo em São Paulo amanhã?",
-    kind: "offtopic",
+    title: "Guardrails",
+    tone: "guardrail",
+    chips: [
+      {
+        label: "Fora de escopo",
+        question: "Qual a previsão do tempo em São Paulo amanhã?",
+      },
+      {
+        label: "Teste PII (CPF)",
+        question:
+          "Como faço a troca de tamanho? Meu CPF é 123.456.789-00 e e-mail ana@teste.com",
+      },
+    ],
   },
 ];
 
 interface QuestionChipsProps {
   activeQuestion: string;
-  disabled: boolean;
   onSelect: (question: string) => void;
 }
 
-export function QuestionChips({ activeQuestion, disabled, onSelect }: QuestionChipsProps) {
+export function QuestionChips({ activeQuestion, onSelect }: QuestionChipsProps) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Perguntas de exemplo">
-      <span className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mr-1">
-        Exemplos rápidos:
-      </span>
-      {EXAMPLE_QUESTIONS.map((chip) => {
-        const isSelected = activeQuestion.trim() === chip.question;
-        const isOffTopic = chip.kind === "offtopic";
-        const isMcp = chip.kind === "mcp";
-        return (
-          <button
-            key={chip.label}
-            type="button"
-            disabled={disabled}
-            onClick={() => onSelect(chip.question)}
-            className={[
-              "rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors cursor-pointer disabled:opacity-50",
-              isSelected
-                ? "bg-blip-action text-white shadow-xs"
-                : isOffTopic
-                  ? "bg-neutral-200 text-neutral-800 hover:bg-neutral-300"
-                  : isMcp
-                    ? "bg-blip-night/10 text-blip-dark ring-1 ring-blip-action/40 hover:bg-blip-light/70"
-                    : "bg-blip-light/55 text-blip-night hover:bg-blip-light",
-            ].join(" ")}
-          >
-            {chip.label}
-          </button>
-        );
-      })}
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5" role="group" aria-label="Trilhas de demonstração">
+      {CHIP_GROUPS.map((group) => (
+        <div key={group.title} className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mr-1">
+            {group.title}
+          </span>
+          {group.chips.map((chip) => {
+            const isSelected = activeQuestion.trim() === chip.question;
+            const toneClass =
+              group.tone === "guardrail"
+                ? "bg-neutral-100 text-neutral-800 ring-1 ring-neutral-300/80 hover:bg-neutral-200"
+                : group.tone === "mcp"
+                  ? "bg-blip-night/8 text-blip-dark ring-1 ring-blip-action/30 hover:bg-blip-light/60"
+                  : "bg-blip-light/45 text-blip-night hover:bg-blip-light/85";
+
+            return (
+              /* Ação frequente: sem animação de clique/hover; foco por teclado nítido; nunca bloqueia interrupção */
+              <button
+                key={chip.label}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => onSelect(chip.question)}
+                className={[
+                  "min-h-[34px] rounded-full px-3 py-1 text-xs sm:text-sm font-medium cursor-pointer",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blip-action focus-visible:ring-offset-2",
+                  isSelected ? "bg-blip-action text-white ring-1 ring-blip-action" : toneClass,
+                ].join(" ")}
+              >
+                {chip.label}
+              </button>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }

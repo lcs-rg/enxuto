@@ -24,6 +24,7 @@ frontend/dist/
 
 # Materiais privados de estudo / entrevista (não subir no repo público)
 docs/*.pdf
+docs/frontend-design-ux/
 
 # Editores e SO
 .vscode/
