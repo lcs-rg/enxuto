@@ -1,6 +1,6 @@
 # Implementation Plan: Enxuto — V3
 
-Source spec: `SPEC.md` (V3 — consolidando `docs/ENXUTO-SPEC v3.md`)
+Source spec: `SPEC.md` (V3 — briefing original preservado em `docs/ENXUTO-SPEC.md`)
 Repositório remoto: `https://github.com/lcs-rg/enxuto` (público, branch `main`)
 
 ---

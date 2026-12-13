@@ -1,7 +1,7 @@
 # Spec: Enxuto — V3
 
 > Fonte de verdade formal do projeto **Enxuto** (MVP de entrevista para o Programa de Estágio Tech.AI da Blip).
-> Briefings preservados em `docs/` (`ENXUTO-SPEC.md` v1, `ENXUTO-SPECv2.md` v2, [`ENXUTO-SPEC v3.md`](docs/ENXUTO-SPEC%20v3.md) v3 — incorpora dossiê de pitch e camada opcional de mascaramento de PII).
+> Briefing original preservado em [`docs/ENXUTO-SPEC.md`](docs/ENXUTO-SPEC.md) (histórico completo das evoluções mantido no Git).
 > **Regra soberana:** clareza vale mais que sofisticação. Se o Lucas não conseguir explicar uma decisão de código na entrevista, ela não entra.
 
 ---
@@ -183,10 +183,7 @@ Cada arquivo tem responsabilidade única e pode ser explicado em **1 frase** na 
 ```text
 D:\Blip\Projeto\
 ├── docs/
-│   ├── ENXUTO-SPEC.md           # Briefing original v1
-│   ├── ENXUTO-SPECv2.md         # Briefing v2 (Front React, LangGraph, MCP)
-│   └── ENXUTO-SPEC v3.md        # Briefing v3 (Dossiê de pitch + PII)
-│                                # (PDFs de estudo em docs/*.pdf são ignorados pelo .gitignore)
+│   └── ENXUTO-SPEC.md           # Briefing original preservado (PDFs privados ignorados no .gitignore)
 ├── kb/
 │   └── *.md                     # 16 tópicos curtos e fictícios da Loja Aurora
 ├── tasks/
