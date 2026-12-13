@@ -13,8 +13,8 @@ logger = logging.getLogger("uvicorn.error")
 
 Mode = Literal["verboso", "enxuto"]
 FALLBACK_PROVIDER_NAME = "offline (fallback)"
-DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
-GROQ_FALLBACK_MODELS = ("openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct")
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+GROQ_FALLBACK_MODELS = ("qwen/qwen3.8-27b", "openai/gpt-oss-20b")
 
 
 @dataclass(frozen=True)
@@ -80,7 +80,9 @@ def _mode_instruction(mode: Mode, *, for_mcp: bool = False) -> str:
     if mode == "enxuto":
         return (
             "Modo ENXUTO: responda em EXATAMENTE 1 mensagem no array 'resposta' contendo "
-            "resposta direta, próxima ação e fonte usada. Sem saudações longas nem follow-up desnecessário."
+            "resposta direta com todos os fatos essenciais, próxima ação e fonte usada. "
+            "NUNCA inclua saudação longa nem pergunta de follow-up (como 'Posso ajudar em mais algo?' "
+            "ou 'Precisa de mais dicas?'); só pergunte de volta se faltar dado indispensável."
         )
     if for_mcp:
         return (
@@ -162,8 +164,9 @@ def _parse_structured_response(
             if mode == "enxuto" and len(messages) > 1:
                 messages = ["\n".join(messages)]
             return messages, sources
-    except Exception:
-        pass
+    except Exception as exc:
+        if cleaned.startswith(("{", "[")):
+            raise ValueError("JSON malformado retornado pelo LLM.") from exc
 
     return [cleaned or fallback_text], [fallback_source]
 
