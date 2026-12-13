@@ -80,11 +80,11 @@ Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportam
 
 ### Phase 3: LangGraph & Providers Ao Vivo
 - [x] **Task 5:** `enxuto/graph.py` (LangGraph tipado com aresta condicional do Portão RAG) conectado ao `app.py`, provando zero regressão via os mesmos testes dos seams
-- [ ] **Task 6:** Providers ao vivo (`groq` primeiro, depois `openrouter` e `gemini`) em `enxuto/providers.py` validados com `httpx.MockTransport`
+- [x] **Task 6:** Providers ao vivo (`groq` primeiro, depois `openrouter` e `gemini`) em `enxuto/providers.py` validados com `httpx.MockTransport`
 
 ### Checkpoint 3: Orquestração & Providers Validados
-- [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa 100% após LangGraph e providers ao vivo
-- [ ] Demo continua 100% funcional offline e pronta para chave real no `.env` local
+- [x] `.\.venv\Scripts\python.exe -m pytest -v` passa 100% após LangGraph e providers ao vivo
+- [x] Demo continua 100% funcional offline e pronta para chave real no `.env` local
 
 ### Phase 4: Camadas Opcionais & Acabamento para Entrevista
 - [ ] **Task 7a:** `enxuto/pii.py` (mascaramento determinístico de CPF, cartão, e-mail e telefone preservando códigos `AUR-XXXX`) + nó inicial no grafo + `pii_mascarado` no `/compare` *(Seam 6a)*

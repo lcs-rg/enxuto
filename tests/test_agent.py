@@ -1,11 +1,13 @@
 from pathlib import Path
+import json
 
+import httpx
 import pytest
 
 from enxuto.agent import NOT_FOUND_MESSAGE, Agent
 from enxuto.chunking import Chunk, load_and_chunk_kb
 from enxuto.graph import EnxutoGraphRunner
-from enxuto.providers import OfflineProvider, ProviderOutput
+from enxuto.providers import OfflineProvider, ProviderOutput, get_provider
 from enxuto.retrieval import Retriever
 
 
@@ -95,3 +97,98 @@ def test_agent_filters_out_sources_not_present_in_retrieved_chunks(
     assert result.encontrou is True
     assert result.fontes_usadas == ["cupom-de-desconto.md"]
     assert "fonte-inventada.md" not in result.fontes_usadas
+
+
+@pytest.mark.parametrize(
+    ("provider_name", "env_var"),
+    [
+        ("groq", "GROQ_API_KEY"),
+        ("openrouter", "OPENROUTER_API_KEY"),
+        ("gemini", "GEMINI_API_KEY"),
+    ],
+)
+def test_get_provider_requires_api_key_for_live_providers(
+    monkeypatch: pytest.MonkeyPatch,
+    provider_name: str,
+    env_var: str,
+) -> None:
+    """Falha com mensagem clara quando a chave obrigatória do provider ao vivo não existe."""
+    monkeypatch.delenv(env_var, raising=False)
+
+    with pytest.raises(ValueError, match=env_var):
+        get_provider(provider_name)
+
+
+@pytest.mark.parametrize(
+    ("provider_name", "env_var"),
+    [
+        ("groq", "GROQ_API_KEY"),
+        ("openrouter", "OPENROUTER_API_KEY"),
+        ("gemini", "GEMINI_API_KEY"),
+    ],
+)
+def test_live_providers_parse_structured_output_and_sanitize_sources(
+    monkeypatch: pytest.MonkeyPatch,
+    retriever: Retriever,
+    provider_name: str,
+    env_var: str,
+) -> None:
+    """Valida Groq, OpenRouter e Gemini via httpx.MockTransport sem rede real."""
+    monkeypatch.setenv(env_var, "chave-ficticia-de-teste")
+
+    structured_payload = json.dumps(
+        {
+            "resposta": ["Troca gratuita em até 30 dias. Acesse lojaaurora.exemplo/trocas. Fonte: troca-de-tamanho.md"],
+            "fontes_usadas": ["troca-de-tamanho.md", "fonte-alucinada.md"],
+        }
+    )
+
+    def mock_handler(request: httpx.Request) -> httpx.Response:
+        if provider_name == "gemini":
+            assert request.headers.get("x-goog-api-key") == "chave-ficticia-de-teste"
+            return httpx.Response(
+                200,
+                json={
+                    "candidates": [{"content": {"parts": [{"text": structured_payload}]}}],
+                    "usageMetadata": {"totalTokenCount": 321},
+                },
+            )
+        assert request.headers.get("authorization") == "Bearer chave-ficticia-de-teste"
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": structured_payload}}],
+                "usage": {"total_tokens": 210},
+            },
+        )
+
+    provider = get_provider(provider_name, transport=httpx.MockTransport(mock_handler))
+    runner = EnxutoGraphRunner(retriever=retriever, provider=provider)
+
+    result = runner.reply("Comprei um vestido e ficou grande, como faço a troca de tamanho?", mode="enxuto")
+
+    assert result.encontrou is True
+    assert result.provider == provider_name
+    assert len(result.resposta) == 1
+    assert result.fontes_usadas == ["troca-de-tamanho.md"]
+    assert result.tokens_estimados == (321 if provider_name == "gemini" else 210)
+
+
+def test_live_provider_falls_back_to_offline_on_network_error(
+    monkeypatch: pytest.MonkeyPatch,
+    retriever: Retriever,
+) -> None:
+    """Se a rede cair durante a demo, o provider ao vivo degrada para offline sem quebrar."""
+    monkeypatch.setenv("GROQ_API_KEY", "chave-ficticia-de-teste")
+    failing_transport = httpx.MockTransport(
+        lambda req: (_ for _ in ()).throw(httpx.ConnectError("sem internet"))
+    )
+
+    provider = get_provider("groq", transport=failing_transport)
+    runner = EnxutoGraphRunner(retriever=retriever, provider=provider)
+
+    result = runner.reply("Vocês dão desconto pagando no Pix?", mode="enxuto")
+
+    assert result.encontrou is True
+    assert len(result.resposta) == 1
+    assert result.fontes_usadas == ["pagamento-e-pix.md"]

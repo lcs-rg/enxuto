@@ -34,7 +34,7 @@ _STOPWORDS_PT = frozenset(
         "voce", "voces", "meu", "minha", "meus", "minhas", "seu", "sua",
         "este", "esta", "esse", "essa", "isso", "isto", "aquele", "aquela",
         "ser", "estar", "ter", "haver", "fazer", "faco", "posso", "pode",
-        "tem", "tenho", "esta", "estao", "sao", "foi", "era", "vai", "vou",
+        "tem", "tenho", "esta", "estao", "sao", "foi", "era", "vai", "vou", "dao",
         "sim", "nao", "mais", "menos", "muito", "muita", "ja", "ainda",
         "aqui", "la", "ai", "so", "tambem", "ate", "me", "te", "se", "lhe",
     }
@@ -62,9 +62,10 @@ _PT_SUFFIXES = (
 
 
 def _stem_pt(token: str) -> str:
-    """Redução leve de sufixos PT-BR em Python puro para casar flexões (ex.: rastrear/rastreio)."""
+    """Redução leve de sufixos PT-BR em Python puro para casar flexões (ex.: rastrear/rastreio, pagando/pagamento)."""
     for suffix in _PT_SUFFIXES:
-        if token.endswith(suffix) and len(token) - len(suffix) >= 4:
+        min_root = 3 if len(suffix) >= 4 else 4
+        if token.endswith(suffix) and len(token) - len(suffix) >= min_root:
             return token[: -len(suffix)]
     return token
 

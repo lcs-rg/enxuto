@@ -154,14 +154,14 @@
 **Description:** Estender `enxuto/providers.py` para suportar `LLM_PROVIDER=groq` (primeiro), `openrouter` e `gemini` via `httpx`, lendo chaves apenas de variáveis de ambiente, garantindo saída estruturada, filtragem estrita de `fontes_usadas` aos chunks recuperados e fallback seguro de erro.
 
 **Acceptance criteria:**
-- [ ] `LLM_PROVIDER` seleciona `offline`, `groq`, `openrouter` ou `gemini` com erro claro se a chave obrigatória não estiver definida.
-- [ ] `fontes_usadas` devolvidas pelo modelo são sempre sanitizadas contra as fontes realmente recuperadas no RAG.
-- [ ] Testes de contrato dos providers rodam sem rede via `httpx.MockTransport` (zero chamada externa na suíte).
+- [x] `LLM_PROVIDER` seleciona `offline`, `groq`, `openrouter` ou `gemini` com erro claro se a chave obrigatória não estiver definida.
+- [x] `fontes_usadas` devolvidas pelo modelo são sempre sanitizadas contra as fontes realmente recuperadas no RAG.
+- [x] Testes de contrato dos providers rodam sem rede via `httpx.MockTransport` (zero chamada externa na suíte).
 
 **Verification:**
-- [ ] `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Teste opcional ao vivo se o Lucas colocar `GROQ_API_KEY` no `.env` local (não versionado)
-- [ ] Commit da Etapa 6 + push para `origin/main`
+- [x] `.\.venv\Scripts\python.exe -m pytest -v`
+- [x] Teste opcional ao vivo se o Lucas colocar `GROQ_API_KEY` no `.env` local (não versionado)
+- [x] Commit da Etapa 6 + push para `origin/main`
 
 **Dependencies:** Task 5
 
@@ -174,7 +174,7 @@
 ---
 
 ## Checkpoint 3: After Tasks 5–6
-- [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
+- [x] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
 - [ ] Decidir com o Lucas a execução da Etapa 7a (PII) e da Etapa 7b (MCP — opcional) conforme o prazo da entrevista
 
 ---
