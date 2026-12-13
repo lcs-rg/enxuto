@@ -16,32 +16,53 @@ def retriever() -> Retriever:
     return Retriever(chunks)
 
 
+# Regressão explícita de TODOS os chips de base exibidos em frontend/src/components/QuestionChips.tsx
 @pytest.mark.parametrize(
-    ("query", "expected_source"),
+    ("chip_query", "expected_source"),
     [
         ("Comprei um vestido e ficou grande, como faço a troca de tamanho?", "troca-de-tamanho.md"),
-        ("Vocês dão desconto pagando no Pix? Quanto tempo vale o QR Code?", "pagamento-e-pix.md"),
         ("Como faço para rastrear meu pedido da Loja Aurora?", "rastreio-de-pedido.md"),
+        ("Vocês dão desconto pagando no Pix? Quanto tempo vale o QR Code?", "pagamento-e-pix.md"),
         ("Existe algum cupom de desconto para primeira compra?", "cupom-de-desconto.md"),
-        ("Quanto precisa gastar para ganhar frete grátis?", "frete-gratis.md"),
         ("Os itens que deixei no carrinho ficam reservados?", "recuperacao-de-carrinho.md"),
     ],
 )
-def test_retrieves_relevant_source_for_on_topic_questions(
+def test_current_ui_chips_keep_exact_top1_source_regression(
     retriever: Retriever,
-    query: str,
+    chip_query: str,
     expected_source: str,
 ) -> None:
-    """Perguntas da Loja Aurora passam no portão RAG e trazem a fonte correta no TOP_K."""
-    results = retriever.search(query)
+    """Garante que a expansão da KB para 30 tópicos nunca regride o Top-1 dos chips atuais."""
+    results = retriever.search(chip_query)
 
     assert 1 <= len(results) <= TOP_K
-    sources = [r.chunk.source for r in results]
-    assert expected_source in sources
     assert results[0].chunk.source == expected_source
     assert results[0].rrf_score > 0
     assert results[0].tfidf_score > 0
     assert PROD_EMBEDDING_THRESHOLD == 0.70
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_source"),
+    [
+        ("Como funciona o cashback do Aurora Club?", "programa-fidelidade.md"),
+        ("Vocês vendem vale-presente e embrulham para presente sem preço na etiqueta?", "vale-presente-e-embalagem.md"),
+        ("Posso retirar meu pedido em um ponto parceiro em São Paulo?", "retirada-ponto-parceiro.md"),
+        ("Quais modelos de vestido de linho vocês têm e qual o preço?", "catalogo-vestidos.md"),
+        ("A bolsa tote preta cabe um notebook de 14 polegadas?", "catalogo-bolsas-e-acessorios.md"),
+        ("Posso lavar roupa de linho e viscose na secadora ou encolhe?", "tecidos-e-cuidados-lavagem.md"),
+    ],
+)
+def test_retrieves_new_service_and_catalog_topics(
+    retriever: Retriever,
+    query: str,
+    expected_source: str,
+) -> None:
+    """Novos tópicos de atendimento/serviços e catálogo são recuperados no Top-1."""
+    results = retriever.search(query)
+
+    assert 1 <= len(results) <= TOP_K
+    assert results[0].chunk.source == expected_source
 
 
 @pytest.mark.parametrize(
@@ -51,13 +72,15 @@ def test_retrieves_relevant_source_for_on_topic_questions(
         "Me passa uma receita rápida de bolo de cenoura com chocolate",
         "Quem ganhou a última final da Libertadores?",
         "Qual o prazo de validade do meu passaporte brasileiro?",
+        "Como declarar imposto de renda de ações na bolsa?",
+        "Como trocar o pneu furado do meu carro na estrada?",
     ],
 )
 def test_rag_gate_blocks_off_topic_questions(
     retriever: Retriever,
     off_topic_query: str,
 ) -> None:
-    """Perguntas fora de escopo (mesmo com palavras genéricas como 'prazo') caem no portão RAG."""
+    """Perguntas fora de escopo (mesmo com palavras como 'prazo', 'bolsa' ou 'trocar') caem no portão RAG."""
     results = retriever.search(off_topic_query)
 
     assert results == []

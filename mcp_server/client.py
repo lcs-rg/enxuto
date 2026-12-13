@@ -16,8 +16,13 @@ _ORDER_CODE_RE = re.compile(r"\b(AUR-\d{3,6})\b", re.IGNORECASE)
 _STOCK_KEYWORDS = ("estoque", "disponivel", "disponibilidade", "tem tamanho", "tem o tamanho")
 _KNOWN_PRODUCTS = (
     "Vestido Midi Linho",
+    "Vestido Tubinho Alfaiataria",
     "Camisa Social Branca",
+    "Blusa Canelada Manga Curta",
     "Calça Alfaiataria Bege",
+    "Blazer Estruturado Azul-Marinho",
+    "Mocassim Couro Sintético Caramelo",
+    "Tênis Casual Branco Minimalista",
 )
 _SIZE_RE = re.compile(r"\b(?:tamanho\s+)?(PP|GG|P|M|G|3[4-9]|4[01])\b", re.IGNORECASE)
 
@@ -55,7 +60,11 @@ def detect_tool_intent(question: str) -> tuple[str, dict[str, str]] | None:
             for fallback_name, product in (
                 ("vestido", "Vestido Midi Linho"),
                 ("camisa", "Camisa Social Branca"),
+                ("blusa", "Blusa Canelada Manga Curta"),
                 ("calca", "Calça Alfaiataria Bege"),
+                ("blazer", "Blazer Estruturado Azul-Marinho"),
+                ("mocassim", "Mocassim Couro Sintético Caramelo"),
+                ("tenis", "Tênis Casual Branco Minimalista"),
             ):
                 if fallback_name in norm:
                     matched_product = product

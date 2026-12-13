@@ -17,11 +17,11 @@ TOP_K = 3
 # Em produção, o TF-IDF local abaixo é trocado por embeddings reais + pgvector.
 PROD_EMBEDDING_THRESHOLD = 0.70
 
-# Limiar local para o stand-in TF-IDF calibrado empiricamente em 12/12/2026 sobre kb/ (32 chunks):
-# - Bateria on-topic (14 perguntas):  min=0.1591 | mediana=0.4130 | max=0.5516 (14/14 Top-1 corretos)
-# - Bateria off-topic (8 perguntas):  min=0.0000 | mediana=0.0000 | max=0.1245 (limítrofe: "prazo de validade do passaporte")
-# Ponto médio seguro no vão (0.1245 .. 0.1591) -> LOCAL_TFIDF_THRESHOLD = 0.14.
-LOCAL_TFIDF_THRESHOLD = 0.14
+# Limiar local para o stand-in TF-IDF recalibrado empiricamente em 13/12/2026 sobre kb/ (30 tópicos / 60 chunks):
+# - Bateria on-topic (28 perguntas naturais): min=0.1831 | mediana=0.4060 | max=0.6665 (28/28 Top-1 corretos)
+# - Bateria off-topic (12 perguntas):         min=0.0000 | mediana=0.0737 | max=0.1261 (limítrofe: "trocar o pneu furado")
+# Ponto médio seguro no vão (0.1261 .. 0.1831) -> LOCAL_TFIDF_THRESHOLD = 0.15.
+LOCAL_TFIDF_THRESHOLD = 0.15
 
 _STOPWORDS_PT = frozenset(
     {

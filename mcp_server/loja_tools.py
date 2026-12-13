@@ -6,7 +6,7 @@ from mcp.server.fastmcp import FastMCP
 
 mcp = FastMCP("loja-tools")
 
-# Pedidos 100% fictícios da Loja Aurora para demonstração de ação via MCP
+# Pedidos 100% fictícios da Loja Aurora em status variados para demonstração de ação via MCP
 _FAKE_ORDERS: dict[str, dict[str, str]] = {
     "AUR-1042": {
         "codigo_pedido": "AUR-1042",
@@ -32,17 +32,48 @@ _FAKE_ORDERS: dict[str, dict[str, str]] = {
         "rastreio": "BR123456789AUR",
         "previsao": "Entregue em 10/12/2026",
     },
+    "AUR-4110": {
+        "codigo_pedido": "AUR-4110",
+        "item": "Blazer Estruturado Azul-Marinho (G)",
+        "status": "Aguardando pagamento Pix",
+        "transportadora": "A definir após aprovação",
+        "rastreio": "Pendente de faturamento",
+        "previsao": "3 dias úteis após aprovação",
+    },
+    "AUR-5290": {
+        "codigo_pedido": "AUR-5290",
+        "item": "Tênis Casual Branco Minimalista (38)",
+        "status": "Disponível para retirada em Ponto Parceiro (SP)",
+        "transportadora": "Ponto Parceiro Aurora Paulista",
+        "rastreio": "RET-5290-SP",
+        "previsao": "Retirada disponível até 19/12/2026",
+    },
+    "AUR-6401": {
+        "codigo_pedido": "AUR-6401",
+        "item": "Bolsa Tote Estruturada Preta (Único)",
+        "status": "Em verificação com a transportadora (atraso registrado)",
+        "transportadora": "Aurora Express (fictícia)",
+        "rastreio": "BR555444333AUR",
+        "previsao": "Retorno garantido em até 24h úteis",
+    },
 }
 
-# Estoque 100% fictício (chave normalizada: produto sem acento + tamanho)
+# Estoque 100% fictício alinhado aos 6 arquivos de catálogo em kb/
 _FAKE_INVENTORY: list[dict[str, object]] = [
     {"produto": "Vestido Midi Linho", "tamanho": "P", "quantidade": 3},
     {"produto": "Vestido Midi Linho", "tamanho": "M", "quantidade": 4},
     {"produto": "Vestido Midi Linho", "tamanho": "G", "quantidade": 0},
+    {"produto": "Vestido Tubinho Alfaiataria", "tamanho": "M", "quantidade": 5},
+    {"produto": "Camisa Social Branca", "tamanho": "P", "quantidade": 6},
     {"produto": "Camisa Social Branca", "tamanho": "M", "quantidade": 7},
     {"produto": "Camisa Social Branca", "tamanho": "G", "quantidade": 2},
+    {"produto": "Blusa Canelada Manga Curta", "tamanho": "M", "quantidade": 9},
     {"produto": "Calça Alfaiataria Bege", "tamanho": "P", "quantidade": 2},
     {"produto": "Calça Alfaiataria Bege", "tamanho": "M", "quantidade": 5},
+    {"produto": "Blazer Estruturado Azul-Marinho", "tamanho": "M", "quantidade": 3},
+    {"produto": "Blazer Estruturado Azul-Marinho", "tamanho": "G", "quantidade": 1},
+    {"produto": "Mocassim Couro Sintético Caramelo", "tamanho": "37", "quantidade": 4},
+    {"produto": "Tênis Casual Branco Minimalista", "tamanho": "38", "quantidade": 6},
 ]
 
 
