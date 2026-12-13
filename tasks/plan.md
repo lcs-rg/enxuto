@@ -1,50 +1,59 @@
-# Implementation Plan: Enxuto — V1
+# Implementation Plan: Enxuto — V3
 
-Source spec: `SPEC.md` (briefing original em `docs/ENXUTO-SPEC.md`)
+Source spec: `SPEC.md` (V3 — consolidando `docs/ENXUTO-SPEC v3.md`)
 Repositório remoto: `https://github.com/lcs-rg/enxuto` (público, branch `main`)
 
 ---
 
 ## Overview
 
-Implementar o MVP **Enxuto** em Python 3.11 + FastAPI em **6 etapas incrementais e testáveis** (uma etapa por vez com commit ao final), comparando um agente de atendimento WhatsApp em modo `verboso` (~4 mensagens) contra `enxuto` (1 mensagem) sobre a base fictícia da **Loja Aurora**, com RAG híbrido em Python puro (BM25 + TF-IDF + RRF), Portão RAG, saída estruturada, medidor de custo Meta Brasil (01/10/2026) e tela `/compare` 100% funcional offline.
+Implementar o MVP **Enxuto** em camadas incrementais e explicáveis (8 etapas, com a Etapa 7 dividida em `7a` PII e `7b` MCP opcional): núcleo RAG híbrido em Python puro + FastAPI + front-end React/Vite/TS/Tailwind inspirado na paleta Blip 2026 (Etapas 1–4), orquestração explícita em **LangGraph** sem alterar comportamento (Etapa 5), providers ao vivo com fallback offline (Etapa 6), camadas opcionais de **mascaramento de PII** (`7a`) e **MCP `loja-tools`** (`7b`), e `README.md` com roteiro de demo de 2 minutos (Etapa 8).
 
 ---
 
 ## Architecture Decisions
 
-1. **BM25 (`k1=1.2, b=0.75`) + TF-IDF + RRF (`k=60`, `TOP_K=3`) em Python puro:**
-   - *Racional:* zero dependência pesada (`scikit-learn` / `rank-bm25`), instalação instantânea no `.venv` e matemática 100% transparente para explicar linha a linha na entrevista da Blip.
-2. **Calibração empírica do Portão RAG (`LOCAL_TFIDF_THRESHOLD`) + referência de produção (`PROD_EMBEDDING_THRESHOLD = 0.70`):**
-   - *Racional:* cosseno de TF-IDF esparso opera em escala menor que embeddings densos (MC1: `~0,77–0,81` *on-topic* vs `~0,57–0,63` *off-topic*). Manter `0.70` documentado como constante de produção e calibrar empiricamente `LOCAL_TFIDF_THRESHOLD` na Etapa 2 com scores registrados garante honestidade técnica e zero falso bloqueio na demo.
-3. **Contrato estruturado único `{resposta, encontrou, fontes_usadas}`:**
-   - *Racional:* `resposta: list[str]` representa cada mensagem individual enviada no WhatsApp (~4 no `verboso`, 1 no `enxuto`), permitindo contagem exata de custo Meta e exibição estrita apenas das fontes utilizadas.
-4. **Abstração de Provider (`LLM_PROVIDER`) com `offline` como padrão:**
-   - *Racional:* a demo roda sem rede e sem chave de API; os providers ao vivo (`groq`, `openrouter`, `gemini`) compartilham a mesma interface e respeitam o mesmo Portão RAG antes de qualquer chamada HTTP.
-5. **TDD enxuto estritamente nos 5 seams públicos pré-acordados:**
-   - *Racional:* entrega segurança de regressão (ciclo Red → Green) sem violar o limite de escopo (*"sem suíte extensa de testes"*). Seams: `load_and_chunk_kb`, `Retriever.search`, `Agent.reply`, `calculate_cost` e `/compare`.
-6. **Ambiente virtual padrão (`python -m venv .venv`) com Python 3.11 + `requirements.txt` enxuto:**
-   - *Racional:* elimina o conflito local detectado (`python` 3.11 vs `pip` global 3.13) e garante execução reproduzível com 1 comando.
+1. **Núcleo RAG em Python puro (`BM25 k1=1.2, b=0.75` + `TF-IDF` + `RRF k=60`, `TOP_K=3`):**
+   - *Racional:* zero `scikit-learn`/`rank-bm25`, instalação instantânea e matemática explicável linha a linha na entrevista.
+2. **Calibração empírica de `LOCAL_TFIDF_THRESHOLD` + `PROD_EMBEDDING_THRESHOLD = 0.70` documentado:**
+   - *Racional:* mantém a referência de produção da MC1 (`0.70` para embeddings densos) e calibra o limiar do TF-IDF esparso com scores *on-topic* vs *off-topic* registrados na Etapa 2.
+3. **Front-end React + Vite + TypeScript + Tailwind em `frontend/` (build servido pelo FastAPI):**
+   - *Racional:* 7 componentes nomeados (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), paleta Blip 2026 sem logo/mascote, fontes sem CDN (100% offline), zero regra de negócio no JS e 1 único comando `uvicorn` para subir a demo após build.
+4. **Online opcional, nunca requisito:**
+   - *Racional:* provider de LLM (`offline` padrão; `groq`/`openrouter`/`gemini` opcionais) e câmbio USD/BRL ao vivo com cache e fallback automático para `USD_TO_BRL=5.80` garantem que falha de rede nunca quebra a entrevista.
+5. **Orquestração LangGraph como camada própria (Etapa 5):**
+   - *Racional:* grafo tipado pequeno (`retrieval → portão RAG condicional → geração → medição de custo`), sem checkpointer/persistência; os testes já escritos nos seams provam que o comportamento não mudou.
+6. **Etapa 7 dividida em `7a` (PII) e `7b` (MCP):**
+   - *Racional:* mascaramento determinístico de PII via regex (`enxuto/pii.py`, ~30 linhas, zero dependência) é barato e conecta com Blip Studio / LGPD / EU AI Act; MCP `loja-tools` (`consultar_pedido` e `verificar_estoque` via `stdio`) fica isolado em `7b` como primeiro corte se o tempo apertar, com fallback seguro para a base se o servidor cair.
+7. **TDD enxuto apenas nos seams públicos pré-acordados:**
+   - *Racional:* ciclo Red → Green em `load_and_chunk_kb`, `Retriever.search`, `Agent.reply`, `calculate_cost`, `/compare`, `mask_pii` (`7a`) e `loja-tools`/fallback (`7b`).
 
 ---
 
 ## Dependency Graph
 
 ```text
-Etapa 1: Ambiente (.venv, requirements.txt) + Base kb/ (15–18 tópicos) + enxuto/chunking.py
+Etapa 1: .venv (Python 3.11) + requirements.txt + kb/ (16 tópicos) + enxuto/chunking.py
     │
     ▼
-Etapa 2: enxuto/retrieval.py (BM25 + TF-IDF + RRF + Portão RAG + calibração empírica)
+Etapa 2: enxuto/retrieval.py (BM25 + TF-IDF + RRF em Python puro + calibração + Portão RAG)
     │
     ▼
-Etapa 3: enxuto/providers.py (abstração + offline) + enxuto/agent.py (verboso/enxuto)
+Etapa 3: enxuto/providers.py (offline) + enxuto/agent.py (verboso/enxuto + saída estruturada)
     │
     ▼
-Etapa 4: enxuto/pricing.py (tarifas Meta) + enxuto/app.py (tela /compare lado a lado)
+Etapa 4: enxuto/pricing.py (tarifas + câmbio/fallback) + enxuto/app.py (/compare) + frontend/ (React)
     │
-    ├──▶ Etapa 5: Providers ao vivo em enxuto/providers.py (Groq → OpenRouter → Gemini)
+    ▼
+Etapa 5: enxuto/graph.py (LangGraph sobre o núcleo testado, sem mudar comportamento)
     │
-    └──▶ Etapa 6: README.md (história + arquitetura + setup 1 comando + roteiro demo 2 min)
+    ├──▶ Etapa 6: Providers ao vivo em enxuto/providers.py (Groq → OpenRouter → Gemini)
+    │
+    ├──▶ Etapa 7a: enxuto/pii.py (mascaramento determinístico de PII + nó inicial no grafo)
+    │
+    ├──▶ Etapa 7b (opcional): mcp_server/loja_tools.py + nó MCP + fallback + selo no front
+    │
+    └──▶ Etapa 8: README.md (história + dossiê Blip + arquitetura + roteiro de demo 2 min)
 ```
 
 ---
@@ -52,32 +61,39 @@ Etapa 4: enxuto/pricing.py (tarifas Meta) + enxuto/app.py (tela /compare lado a 
 ## Task List
 
 ### Phase 1: Base & Retrieval (Fundação RAG)
-- [ ] **Task 1:** Setup `.venv` + `requirements.txt` + Base de conhecimento (`kb/`, 16 tópicos Loja Aurora) + `enxuto/chunking.py` *(Seam 1)*
-- [ ] **Task 2:** Retrieval híbrido em Python puro (BM25 + TF-IDF + RRF) + calibração empírica e Portão RAG em `enxuto/retrieval.py` *(Seam 2)*
+- [ ] **Task 1:** Setup `.venv` + `requirements.txt` + `.env.example` + `kb/` (16 tópicos Loja Aurora) + `enxuto/chunking.py` *(Seam 1)*
+- [ ] **Task 2:** `enxuto/retrieval.py` em Python puro (BM25 + TF-IDF + RRF + calibração empírica + Portão RAG) *(Seam 2)*
 
 ### Checkpoint 1: Fundação RAG Validada
-- [ ] `pytest tests/test_chunking.py tests/test_retrieval.py -v` passa 100%
-- [ ] Scores *on-topic* vs *off-topic* documentados e limiar `LOCAL_TFIDF_THRESHOLD` validado com folga clara
-- [ ] Commits das Etapas 1 e 2 registrados e sincronizados em `origin/main`
+- [ ] `.\.venv\Scripts\python.exe -m pytest tests/test_chunking.py tests/test_retrieval.py -v` passa 100%
+- [ ] Scores *on-topic* vs *off-topic* documentados no código justificando `LOCAL_TFIDF_THRESHOLD`
+- [ ] Commits das Etapas 1 e 2 sincronizados em `origin/main`
 
-### Phase 2: Agente, Custo & Tela `/compare` (Demo Offline Completa)
-- [ ] **Task 3:** Abstração `LLM_PROVIDER` (`offline` padrão) em `enxuto/providers.py` + modos `verboso`/`enxuto` e saída estruturada em `enxuto/agent.py` *(Seam 3)*
-- [ ] **Task 4:** Medidor de custo Meta (`enxuto/pricing.py`) + API e tela HTML `/compare` (`enxuto/app.py`) *(Seams 4 e 5)*
+### Phase 2: Agente, Custo & Tela React `/compare` (Demo Offline Completa)
+- [ ] **Task 3:** `enxuto/providers.py` (`offline` padrão) + `enxuto/agent.py` (`verboso` vs `enxuto` + saída estruturada + Portão RAG) *(Seam 3)*
+- [ ] **Task 4:** `enxuto/pricing.py` (tarifas Meta + câmbio ao vivo com cache/fallback) + `enxuto/app.py` (`POST /compare` + estáticos) + `frontend/` (React + Vite + TS + Tailwind, 7 componentes, paleta Blip 2026) *(Seams 4 e 5)*
 
 ### Checkpoint 2: Demo Offline Ponta a Ponta
-- [ ] `pytest -v` passa nos 5 seams públicos
-- [ ] `uvicorn enxuto.app:app --reload` abre `/compare` sem internet e sem chave
-- [ ] Pergunta da base exibe ~4 msgs (`US$ 0,0272`) no `verboso` vs 1 msg (`US$ 0,0068`, ~75% economia) no `enxuto`
-- [ ] Pergunta fora de escopo cai no Portão RAG (`encontrou=False`, 0 tokens)
+- [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa nos 5 seams do núcleo
+- [ ] `frontend/dist/` compilado e servido por `uvicorn enxuto.app:app --reload` em `http://127.0.0.1:8000/compare` sem rede e sem chave
+- [ ] Comparação exibe ~4 msgs (`US$ 0,0272`) vs 1 msg (`US$ 0,0068`, ~75% economia), fontes usadas e estado de Portão RAG (0 tokens)
 
-### Phase 3: Providers Ao Vivo & Acabamento para Entrevista
-- [ ] **Task 5:** Implementar providers ao vivo (`groq` primeiro, depois `openrouter` e `gemini`) em `enxuto/providers.py` com validação sem rede via `httpx.MockTransport`
-- [ ] **Task 6:** Redigir `README.md` (história do projeto, arquitetura explicável, setup em 1 comando e roteiro de demo de 2 minutos) + revisão final
+### Phase 3: LangGraph & Providers Ao Vivo
+- [ ] **Task 5:** `enxuto/graph.py` (LangGraph tipado com aresta condicional do Portão RAG) conectado ao `app.py`, provando zero regressão via os mesmos testes dos seams
+- [ ] **Task 6:** Providers ao vivo (`groq` primeiro, depois `openrouter` e `gemini`) em `enxuto/providers.py` validados com `httpx.MockTransport`
 
-### Checkpoint 3: Pronto para Entrevista
-- [ ] Todos os critérios da Seção 8 da `SPEC.md` atendidos
-- [ ] `git status` limpo, nenhum `.env` ou segredo no histórico e `origin/main` atualizado
-- [ ] Cada arquivo do projeto explicável em 1 frase pelo Lucas
+### Checkpoint 3: Orquestração & Providers Validados
+- [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa 100% após LangGraph e providers ao vivo
+- [ ] Demo continua 100% funcional offline e pronta para chave real no `.env` local
+
+### Phase 4: Camadas Opcionais & Acabamento para Entrevista
+- [ ] **Task 7a:** `enxuto/pii.py` (mascaramento determinístico de CPF, cartão, e-mail e telefone preservando códigos `AUR-XXXX`) + nó inicial no grafo + `pii_mascarado` no `/compare` *(Seam 6a)*
+- [ ] **Task 7b *(opcional — primeiro corte se o tempo apertar)*:** `mcp_server/loja_tools.py` (`consultar_pedido`, `verificar_estoque` via `stdio`) + nó de ferramenta no grafo + selo `"consultou via MCP"` no front + fallback seguro *(Seam 6b)*
+- [ ] **Task 8:** `README.md` (história, dados de Qualidade das Conversas / tarifas BR e Espanha, tabela de arquivos em 1 frase, setup e roteiro de demo de 2 minutos) + revisão final
+
+### Checkpoint 4: Pronto para Entrevista
+- [ ] Todos os critérios da Seção 8 da `SPEC.md` V3 validados
+- [ ] `git status` limpo, nenhum `.env`, chave ou `docs/*.pdf` no histórico e `origin/main` atualizado
 
 ---
 
@@ -85,13 +101,9 @@ Etapa 4: enxuto/pricing.py (tarifas Meta) + enxuto/app.py (tela /compare lado a 
 
 | Risk | Impact | Mitigation |
 | :--- | :---: | :--- |
-| Tokenização simples em português (acentos/pontuação/stopwords) reduzir o score TF-IDF de perguntas válidas | High | Normalizar minúsculas, remover pontuação e acentos (NFD) e filtrar stopwords básicas de PT-BR no tokenizador de `retrieval.py`, validando empiricamente na Etapa 2. |
-| Pergunta *off-topic* compartilhar 1 palavra genérica (ex.: "prazo" ou "loja") e furar o Portão RAG | High | Testar explicitamente perguntas limítrofes (*off-topic* puras e com vocabulário parecido) na calibração da Etapa 2 para escolher um `LOCAL_TFIDF_THRESHOLD` com margem segura. |
-| Provider ao vivo (`groq`/`openrouter`/`gemini`) quebrar o formato JSON estruturado ou inventar fontes | Med | Validar e normalizar a saída no `agent.py`, filtrando `fontes_usadas` para aceitar apenas fontes presentes nos chunks recuperados, e manter fallback claro de erro. |
-| Vazamento acidental de chave de API em commit | High | `.gitignore` já bloqueia `.env`/`.env.*`; `.env.example` só contém placeholders; checar `git status` e `git diff --staged` antes de cada commit. |
-
----
-
-## Open Questions
-
-Nenhuma pendência em aberto. Após sua aprovação deste plano e de `tasks/todo.md`, iniciamos imediatamente a **Etapa 1**.
+| Tokenização em PT-BR derrubar score TF-IDF de perguntas válidas | High | Normalizar minúsculas, remover acentos (NFD)/pontuação e filtrar stopwords PT-BR em `retrieval.py`, calibrando empiricamente na Etapa 2. |
+| API pública de câmbio fora do ar ou sem internet na hora da demo | High | Timeout curto (ex.: 2s), cache do último valor obtido e fallback imediato para `USD_TO_BRL=5.80` sem lançar exceção. |
+| Regex de PII mascarar código de pedido do MCP (falso positivo) | Med | Padronizar códigos de pedido com prefixo `AUR-XXXX` e testar explicitamente a preservação em `tests/test_pii.py`. |
+| Servidor MCP `stdio` travar ou cair durante a apresentação | Med | Timeout curto no cliente MCP + captura de exceção com fallback transparente para respostas da base `kb/` (Etapa 7b é opcional). |
+| Prazo apertar antes das entrevistas (10–18/12/2026) | High | A demo offline completa já nasce na **Etapa 4** e o LangGraph na **Etapa 5**; **Etapa 7b (MCP)** é explicitamente o primeiro corte sem prejudicar o núcleo. |
+| Vazamento de chave de API ou PDF privado no repo público | High | `.gitignore` já bloqueia `.env`, `.env.*`, `node_modules/` e `docs/*.pdf`; checagem de `git status` antes de cada commit. |

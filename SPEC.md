@@ -1,7 +1,7 @@
-# Spec: Enxuto — V2
+# Spec: Enxuto — V3
 
 > Fonte de verdade formal do projeto **Enxuto** (MVP de entrevista para o Programa de Estágio Tech.AI da Blip).
-> Briefings originais preservados em [`docs/ENXUTO-SPEC.md`](docs/ENXUTO-SPEC.md) (v1) e [`docs/ENXUTO-SPECv2.md`](docs/ENXUTO-SPECv2.md) (v2 — incorpora Front-end React, LangGraph e MCP).
+> Briefings preservados em `docs/` (`ENXUTO-SPEC.md` v1, `ENXUTO-SPECv2.md` v2, [`ENXUTO-SPEC v3.md`](docs/ENXUTO-SPEC%20v3.md) v3 — incorpora dossiê de pitch e camada opcional de mascaramento de PII).
 > **Regra soberana:** clareza vale mais que sofisticação. Se o Lucas não conseguir explicar uma decisão de código na entrevista, ela não entra.
 
 ---
@@ -12,14 +12,19 @@ Construir um MVP local, explicável e apresentável de um agente de atendimento 
 
 > **Tratar a *mensagem* como unidade de custo, não só o token, e projetar o agente para resolver com o menor número de mensagens sem perder a resposta.**
 
-### Dor de Negócio (WhatsApp Business Platform — Brasil)
+### Dor de Negócio & Munição de Entrevista (WhatsApp Business Platform)
 
 - Desde **01/07/2025**, a Meta cobra **por mensagem entregue** no WhatsApp, não mais por conversa de 24h.
 - Desde **01/10/2026**, respostas de atendimento (**service messages**) também passam a ser cobradas à tarifa de utility após as **1.000 gratuitas por número/mês**.
 - **Tarifas Meta no Brasil** (lista de 01/10/2026, USD por mensagem entregue — fontes: 360dialog.com e bigin.com, verificadas em 11/12/2026):
   - `marketing`: **US$ 0,0625**
   - `utility` / `authentication` / `service`: **US$ 0,0068**
-- **Premissa da demo:** o número já ultrapassou a cota de 1.000 mensagens de serviço gratuitas no mês, portanto toda resposta enviada é cobrada. Essa premissa fica visível no cabeçalho da tela.
+  - *(Referência internacional documentada em `pricing.py`: Espanha `service` = **US$ 0,0200**, quase 3× o Brasil — mercado de expansão europeia da Blip.)*
+- **Contexto estratégico validado no dossiê (12/12/2026):**
+  - A própria Blip estimou impacto de **até 200%** nos custos de algumas empresas com a mudança tarifária; a Meta lançou o *Meta Business Agent* (cobrado por token), aumentando a pressão por eficiência.
+  - No índice **Qualidade das Conversas** da Blip, **Relevância (peso 4)** e **Resolução (peso 3)** somam **70%** da nota, enquanto **Fluência** pesa apenas **10%** — a própria métrica premia resolver, não ser verboso.
+  - Na prática, o Enxuto materializa o valor **Blip.Efficient/Simple** (*"ir direto ao ponto, eliminar excessos"*) no comportamento do agente.
+- **Premissa da demo:** o número já ultrapassou a cota de 1.000 mensagens de serviço gratuitas no mês, portanto toda resposta enviada é cobrada. Premissa exibida explicitamente no cabeçalho da tela.
 
 ### Comparação Central (Mesma Pergunta, Mesma Base)
 
@@ -36,13 +41,13 @@ Construir um MVP local, explicável e apresentável de um agente de atendimento 
 
 - **Linguagem & Runtime:** Python **3.11** (ambiente isolado em `.venv/` via `python -m venv .venv`).
 - **Dependências enxutas (`requirements.txt`):**
-  - Núcleo (Etapas 1–4 e 6): `fastapi`, `uvicorn`, `httpx`, `python-dotenv`, `pytest`.
+  - Núcleo (Etapas 1–4, 6 e 7a PII): `fastapi`, `uvicorn`, `httpx`, `python-dotenv`, `pytest`.
   - Camada de orquestração (Etapa 5): `langgraph` (somente o grafo, sem `langchain` pesado, sem checkpointer/persistência).
-  - Camada opcional MCP (Etapa 7): `mcp` (SDK oficial Python para servidor/cliente local via `stdio`).
-- **Base de conhecimento (`kb/`):** 15 a 20 arquivos `.md` curtos da **Loja Aurora** (100% fictício): troca e devolução, troca de tamanho, prazos de entrega, frete grátis, rastreio, pagamento e Pix, cartão, cupom de desconto, recuperação de carrinho, cancelamento, reembolso, garantia/defeito, guia de medidas, horário de atendimento, endereço incorreto, nota fiscal.
+  - Camada opcional MCP (Etapa 7b): `mcp` (SDK oficial Python para servidor/cliente local via `stdio`).
+- **Base de conhecimento (`kb/`):** 16 arquivos `.md` curtos da **Loja Aurora** (100% fictício): troca e devolução, troca de tamanho, prazos de entrega, frete grátis, rastreio, pagamento e Pix, parcelamento no cartão, cupom de desconto, recuperação de carrinho, cancelamento, reembolso/estorno, garantia/defeito, guia de medidas, horário de atendimento, endereço incorreto e nota fiscal.
 - **Chunking (`enxuto/chunking.py`):** por parágrafo, máximo de **600 caracteres**, **overlap de 1 unidade**.
 - **Retrieval Híbrido em Python Puro (`enxuto/retrieval.py`):**
-  - **Sem `rank-bm25` e sem `scikit-learn`** — matemática transparente em Python puro para explicar linha a linha na entrevista.
+  - **Sem `rank-bm25` e sem `scikit-learn`** — matemática implementada em Python puro para explicar linha a linha na entrevista.
   - **BM25** (`k1 = 1.2`, `b = 0.75`) + **TF-IDF** (cosseno como *stand-in* local dos embeddings densos), fusão por **RRF** (`k = 60`), `TOP_K = 3`.
   - **Nota de produção no código:** anotar explicitamente que em produção o TF-IDF local é substituído por embeddings densos reais + `pgvector` (como na MC1).
 - **Portão RAG & Calibração de Limiar (`enxuto/retrieval.py`):**
@@ -55,7 +60,7 @@ Construir um MVP local, explicável e apresentável de um agente de atendimento 
   - `groq` (primeiro ao vivo), `openrouter`, `gemini`: geração ao vivo reescrevendo a resposta a partir dos trechos; Portão RAG continua valendo em todos os modos.
   - Chaves lidas exclusivamente via variáveis de ambiente (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`).
 - **Medidor de Custo & Câmbio (`enxuto/pricing.py`):**
-  - Tabela de tarifas Meta Brasil (01/10/2026) isolada e fácil de atualizar.
+  - Tabela de tarifas Meta Brasil (01/10/2026) isolada e fácil de atualizar (com `ES_SERVICE_MSG_USD = 0.0200` documentado como referência de expansão europeia).
   - **Online opcional, nunca requisito:** tenta buscar câmbio USD/BRL ao vivo em API pública (timeout curto) com **cache do último valor**; sem internet ou em falha de rede, degrada automaticamente para `USD_TO_BRL` configurado (padrão `5.80`) sem quebrar a demo.
 
 ### 2.2 Front-end da Tela de Comparação (`frontend/`, Etapa 4)
@@ -76,8 +81,8 @@ Peça enxuta de demonstração para a entrevista (critério: em **60 segundos**,
   - Otimizado para **tela compartilhada em notebook**: fonte grande, contraste alto, sem animação além do essencial.
 - **Layout (de cima para baixo):**
   1. **Cabeçalho:** nome **Enxuto**, `ProviderBadge` discreto (`offline`, `groq`, etc.) e linha de premissa visível (tarifas Meta vigentes 01/10/2026 + premissa de cota das 1.000 gratuitas já excedida + fonte do câmbio).
-  2. **Entrada + `QuestionChips`:** campo de pergunta + 4 ou 5 chips clicáveis com perguntas reais da base (troca de tamanho, rastreio, Pix, cupom, carrinho — e na Etapa 7 um chip de consulta de pedido/estoque) + sugestão/chip *off-topic* para demonstrar o Portão RAG.
-  3. **Duas colunas lado a lado (`ChatColumn`):** **Verboso** à esquerda e **Enxuto** à direita, com balões (`MessageBubble`) com horário, fontes usadas (`fontes_usadas`), selo de **Portão RAG (custo de geração zero)** quando `encontrou=false`, e selo **"consultou via MCP"** quando `usou_mcp=true`.
+  2. **Entrada + `QuestionChips`:** campo de pergunta + 4 ou 5 chips clicáveis com perguntas reais da base (troca de tamanho, rastreio, Pix, cupom, carrinho) + chip *off-topic* para demonstrar o Portão RAG (e chip de pedido/estoque quando Etapa 7b estiver ativa).
+  3. **Duas colunas lado a lado (`ChatColumn`):** **Verboso** à esquerda e **Enxuto** à direita, com balões (`MessageBubble`) com horário, fontes usadas (`fontes_usadas`), selo de **Portão RAG (custo de geração zero)** quando `encontrou=false`, selo discreto **"PII mascarado"** quando `pii_mascarado=true`, e selo **"consultou via MCP"** quando `usou_mcp=true`.
   4. **Cartão de métricas (`MetricsCard`)** abaixo de cada coluna: número de mensagens, custo em USD e BRL e tokens estimados do LLM.
   5. **Faixa de economia (`SavingsBanner`):** percentual e valores (USD e BRL) economizados pelo modo `enxuto`.
 
@@ -96,6 +101,7 @@ Peça enxuta de demonstração para a entrevista (critério: em **60 segundos**,
     "usd_to_brl": 5.80,
     "cambio_fonte": "configurado",
     "usou_mcp": false,
+    "pii_mascarado": false,
     "verboso": {
       "mensagens": ["...", "...", "...", "..."],
       "custo_usd": 0.0272,
@@ -121,18 +127,22 @@ Peça enxuta de demonstração para a entrevista (critério: em **60 segundos**,
 - Entra **depois** do núcleo estar pronto e testado (Etapas 1–4), sem alterar o comportamento validado pelos seams.
 - **Grafo de estados pequeno, tipado (`TypedDict`) e explícito:**
   `retrieval` → **aresta condicional (Portão RAG)** → `geracao` (`verboso` / `enxuto`) ou `nao_encontrou` → `medicao_custo`.
-- **Separação de responsabilidades:** os nós apenas chamam as funções puras já testadas (`retrieval`, `agent`/`providers`, `pricing`); o grafo orquestra o fluxo sem esconder regra de negócio.
+  *(Na Etapa 7a, ganha o nó inicial determinístico `mask_pii` antes do retrieval; na Etapa 7b, ganha o nó opcional `mcp_tool` para perguntas de ação.)*
+- **Separação de responsabilidades:** os nós apenas chamam as funções puras já testadas (`pii`, `retrieval`, `agent`/`providers`, `pricing`); o grafo orquestra o fluxo sem esconder regra de negócio.
 - **Sem persistência nem checkpointer** no MVP.
 
-### 2.5 Ferramentas via MCP (`mcp_server/loja_tools.py`, Etapa 7 — Camada Opcional)
+### 2.5 Camadas Opcionais da Etapa 7 (`7a` PII + `7b` MCP)
 
-- **Primeira camada a cortar se o tempo apertar.**
-- Servidor MCP local via `stdio` chamado **`loja-tools`** com duas ferramentas sobre dados 100% fictícios da Loja Aurora:
-  - `consultar_pedido(codigo_pedido)` — retorna status e código de rastreio fictícios.
-  - `verificar_estoque(produto, tamanho)` — retorna disponibilidade fictícia.
-- **Nó de ferramenta no grafo LangGraph:** acionado quando a pergunta pede uma ação concreta (ex.: status de um pedido `#AUR-1042` ou disponibilidade de estoque), e não apenas consulta à base `kb/`.
-- **Contraste na demo:** modo `verboso` narra cada passo em mensagens separadas (*"Vou consultar seu pedido..."*, *"Achei aqui!"*, *"Segue o rastreio..."*, *"Posso ajudar em algo mais?"*); modo `enxuto` consulta e entrega tudo em **1 mensagem**. Front exibe selo **"consultou via MCP"**.
-- **Fallback resiliente:** se o servidor MCP falhar ou estiver indisponível, as perguntas sobre a base `kb/` continuam funcionando normalmente sem erro.
+- **Etapa 7a — Mascaramento de PII (`enxuto/pii.py`, barato e sem dependências extras):**
+  - Nó determinístico executado na entrada (antes do retrieval e antes de qualquer chamada de LLM), mascarando **CPF** (`[CPF]`), **cartão de crédito** (`[CARTAO]`), **e-mail** (`[EMAIL]`) e **telefone** (`[TELEFONE]`) via regex em Python puro.
+  - Preserva códigos de pedido padronizados com prefixo (ex.: `AUR-1042`) para não gerar falso positivo caso a Etapa 7b (MCP) esteja ativa.
+  - Espelha a boa prática do Blip Studio de nunca expor dado sensível aberto ao LLM (LGPD / verticais reguladas / EU AI Act).
+- **Etapa 7b — Ferramentas via MCP (`mcp_server/loja_tools.py`, primeiro corte se o tempo apertar):**
+  - Servidor MCP local via `stdio` chamado **`loja-tools`** com duas ferramentas sobre dados 100% fictícios da Loja Aurora:
+    - `consultar_pedido(codigo_pedido)` — status e rastreio fictícios (códigos no padrão `AUR-XXXX`).
+    - `verificar_estoque(produto, tamanho)` — disponibilidade fictícia.
+  - Contraste da demo: modo `verboso` narra cada passo em mensagens separadas (*"Vou consultar..."*, *"Achei!"*, *"Segue o rastreio..."*); modo `enxuto` consulta e entrega tudo em **1 mensagem**. Front exibe selo **"consultou via MCP"**.
+  - **Fallback resiliente:** se o servidor MCP falhar ou cair, as perguntas sobre a base `kb/` continuam funcionando normalmente sem erro.
 
 ---
 
@@ -174,12 +184,14 @@ Cada arquivo tem responsabilidade única e pode ser explicado em **1 frase** na 
 D:\Blip\Projeto\
 ├── docs/
 │   ├── ENXUTO-SPEC.md           # Briefing original v1
-│   └── ENXUTO-SPECv2.md         # Briefing atualizado v2 (Front React, LangGraph, MCP)
+│   ├── ENXUTO-SPECv2.md         # Briefing v2 (Front React, LangGraph, MCP)
+│   └── ENXUTO-SPEC v3.md        # Briefing v3 (Dossiê de pitch + PII)
+│                                # (PDFs de estudo em docs/*.pdf são ignorados pelo .gitignore)
 ├── kb/
 │   └── *.md                     # 16 tópicos curtos e fictícios da Loja Aurora
 ├── tasks/
-│   ├── plan.md                  # Plano técnico SDD (atualizado na Fase 2)
-│   └── todo.md                  # Checklist executável das 8 etapas (atualizado na Fase 3)
+│   ├── plan.md                  # Plano técnico SDD (8 etapas + 7a/7b)
+│   └── todo.md                  # Checklist executável das etapas
 ├── enxuto/
 │   ├── __init__.py              # Inicialização do pacote enxuto
 │   ├── chunking.py              # Lê kb/*.md e divide por parágrafo (≤600 chars, overlap 1)
@@ -188,8 +200,9 @@ D:\Blip\Projeto\
 │   ├── agent.py                 # Regras dos modos verboso/enxuto + saída estruturada
 │   ├── pricing.py               # Tarifas Meta (01/10/2026), câmbio ao vivo com cache/fallback e economia %
 │   ├── graph.py                 # Orquestração explícita em LangGraph sobre o núcleo testado (Etapa 5)
+│   ├── pii.py                   # Mascaramento determinístico de PII via regex (Etapa 7a)
 │   └── app.py                   # API FastAPI (/compare JSON) + serviço estático de frontend/dist/
-├── mcp_server/                  # Camada opcional (Etapa 7 — primeiro corte se o tempo apertar)
+├── mcp_server/                  # Camada opcional (Etapa 7b — primeiro corte se o tempo apertar)
 │   ├── loja_tools.py            # Servidor MCP local (stdio) com consultar_pedido e verificar_estoque
 │   └── client.py                # Cliente stdio leve com fallback seguro se o servidor cair
 ├── frontend/                    # Tela de comparação React + Vite + TypeScript + Tailwind (Etapa 4)
@@ -211,17 +224,18 @@ D:\Blip\Projeto\
 │   ├── test_agent.py            # Seam 3: Agent.reply (mantido intacto após LangGraph na Etapa 5)
 │   ├── test_pricing.py          # Seam 4: calculate_cost + economia % + fallback de câmbio
 │   ├── test_compare.py          # Seam 5: POST /compare e GET /compare via TestClient
-│   └── test_mcp.py              # Seam 6 (opcional, Etapa 7): loja-tools + fallback se cair
+│   ├── test_pii.py              # Seam 6a (Etapa 7a): mascaramento de PII + preservação de códigos AUR-XXXX
+│   └── test_mcp.py              # Seam 6b (Etapa 7b opcional): loja-tools + fallback se cair
 ├── .env.example                 # Modelo seguro de env vars (sem chaves reais)
-├── .gitignore                   # Bloqueia .env, .venv, __pycache__, *.pyc, node_modules, dist
+├── .gitignore                   # Bloqueia .env, .venv, __pycache__, *.pyc, node_modules, dist, docs/*.pdf
 ├── requirements.txt             # Dependências Python enxutas
-├── SPEC.md                      # Esta especificação (fonte de verdade SDD V2)
+├── SPEC.md                      # Esta especificação (fonte de verdade SDD V3)
 └── README.md                    # História do projeto, arquitetura e roteiro de demo (2 min)
 ```
 
 ---
 
-## 5. Ordem de Construção (8 Etapas)
+## 5. Ordem de Construção (8 Etapas, com 7a e 7b separados)
 
 1. **Etapa 1:** Ambiente `.venv` (Python 3.11) + `requirements.txt` + Base de conhecimento (`kb/`) + `enxuto/chunking.py`.
 2. **Etapa 2:** Retrieval híbrido em Python puro (`enxuto/retrieval.py`) + calibração empírica de `LOCAL_TFIDF_THRESHOLD` + Portão RAG.
@@ -229,8 +243,10 @@ D:\Blip\Projeto\
 4. **Etapa 4:** Medidor de custo + câmbio com fallback (`enxuto/pricing.py`) + API `/compare` (`enxuto/app.py`) + front-end React/Vite/TS/Tailwind (`frontend/`).
 5. **Etapa 5:** Orquestração com **LangGraph** (`enxuto/graph.py`) sobre o núcleo já testado, sem mudar comportamento (validado pelos mesmos testes dos seams).
 6. **Etapa 6:** Providers ao vivo (`groq` primeiro, depois `openrouter` e `gemini`) atrás da mesma abstração.
-7. **Etapa 7 *(opcional — primeiro corte se o tempo apertar)*:** Servidor MCP local `loja-tools` (`consultar_pedido` e `verificar_estoque`) + nó de ferramenta no grafo + selo `"consultou via MCP"` no front + fallback seguro.
-8. **Etapa 8:** `README.md` com história do projeto, arquitetura explicável e roteiro de demo de 2 minutos.
+7. **Etapa 7 *(camadas opcionais)*:**
+   - **7a — Mascaramento de PII** (`enxuto/pii.py` + nó inicial no grafo + selo no front): barato, zero dependência, quase garantido.
+   - **7b — MCP `loja-tools`** (`mcp_server/loja_tools.py` + nó de ferramenta + selo `"consultou via MCP"` + fallback): **primeiro corte se o tempo apertar**.
+8. **Etapa 8:** `README.md` com história do projeto, dados do dossiê/Qualidade das Conversas, arquitetura explicável e roteiro de demo de 2 minutos.
 
 ---
 
@@ -243,8 +259,9 @@ D:\Blip\Projeto\
   3. `enxuto.agent.Agent.reply` (`tests/test_agent.py`) — reutilizado na Etapa 5 para provar que LangGraph preservou 100% do comportamento
   4. `enxuto.pricing.calculate_cost` (`tests/test_pricing.py`)
   5. `POST /compare` e `GET /compare` (`tests/test_compare.py`)
-  6. *(Etapa 7 opcional)* `mcp_server` / nó MCP + fallback (`tests/test_mcp.py`)
-- **Volume alvo:** ~12–18 testes curtos e legíveis no total, zero suíte inchada. Chamadas externas (providers ao vivo e API de câmbio) sempre testadas sem rede via `httpx.MockTransport`.
+  6. *(Etapa 7a)* `enxuto.pii.mask_pii` (`tests/test_pii.py`)
+  7. *(Etapa 7b opcional)* `mcp_server` / nó MCP + fallback (`tests/test_mcp.py`)
+- **Volume alvo:** ~14–20 testes curtos e legíveis no total, zero suíte inchada. Chamadas externas (providers ao vivo e API de câmbio) sempre testadas sem rede via `httpx.MockTransport`.
 
 ---
 
@@ -258,10 +275,10 @@ D:\Blip\Projeto\
 
 ### Ask first
 - Qualquer mudança de arquitetura, adição de biblioteca fora das camadas acordadas ou mudança no contrato JSON do `/compare`.
-- Decisão de executar ou cortar a Etapa 7 (MCP) dependendo do prazo das entrevistas.
+- Decisão de executar ou cortar a Etapa 7b (MCP) dependendo do prazo das entrevistas.
 
 ### Never do
-- **NUNCA** commitar `.env`, chaves de API (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`), PAT do GitHub ou `node_modules/`.
+- **NUNCA** commitar `.env`, chaves de API (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`), PAT do GitHub, `node_modules/` nem arquivos privados `docs/*.pdf`.
 - **NUNCA** usar CDN externa de fonte/CSS que quebre a demo sem internet.
 - **NUNCA** usar logo, mascote ou marca da Blip ou do WhatsApp (nem inventar dados de empresas reais).
 - **NUNCA** adicionar persistência/checkpointer no LangGraph, banco de dados, autenticação ou deploy.
@@ -275,7 +292,8 @@ D:\Blip\Projeto\
 - [ ] Pergunta fora de escopo cai no Portão RAG (aresta condicional no grafo), exibe selo de custo de geração zero e não chama modelo.
 - [ ] Calibração empírica de `LOCAL_TFIDF_THRESHOLD` registrada ao lado de `PROD_EMBEDDING_THRESHOLD = 0.70`.
 - [ ] LangGraph orquestra o fluxo sem alterar nenhum comportamento validado nos seams.
-- [ ] *(Se Etapa 7 executada)* Pergunta de ação aciona `loja-tools` via MCP, mostra contraste narrado vs 1 mensagem com selo `"consultou via MCP"`, e degrada sem erro se o servidor cair.
+- [ ] *(Etapa 7a)* Dados sensíveis (CPF, cartão, e-mail, telefone) são mascarados antes do retrieval/LLM sem mascarar códigos `AUR-XXXX`.
+- [ ] *(Etapa 7b opcional)* Pergunta de ação aciona `loja-tools` via MCP, mostra contraste narrado vs 1 mensagem com selo `"consultou via MCP"`, e degrada sem erro se o servidor cair.
 - [ ] Todos os testes dos seams passam com `.\.venv\Scripts\python.exe -m pytest -v` e cada arquivo é explicável em 1 frase.
 
 ---
@@ -287,10 +305,3 @@ D:\Blip\Projeto\
 - Autenticação, login, histórico de perguntas, tela de configurações, responsivo mobile elaborado e deploy em nuvem.
 - Integração real com WhatsApp Cloud API ou plataforma Blip.
 - Uso de logo ou mascote da Blip ou do WhatsApp.
-
----
-
-## 10. Open Questions
-
-1. **Contrato JSON estendido do `POST /compare`:** Além dos campos que você especificou (`encontrou`, `fontes_usadas`, `verboso`, `enxuto`, `economia`), incluí 4 metadados leves na raiz (`provider`, `usd_to_brl`, `cambio_fonte`, `usou_mcp`) para que os selos `ProviderBadge`, transparência de câmbio e `"consultou via MCP"` funcionem sem nenhuma lógica no front. Confirma esse contrato?
-2. **Aprovação da `SPEC.md` V2:** Está tudo alinhado para eu atualizar `tasks/plan.md` e `tasks/todo.md` (agora com as 8 etapas) na Fase 2/3?

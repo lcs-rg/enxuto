@@ -1,22 +1,22 @@
-# Tasks: Enxuto — V1
+# Tasks: Enxuto — V3
 
-> Lista executável derivada de `SPEC.md` e `tasks/plan.md`.
-> Regra de ouro: **uma etapa por vez**, sempre explicando cada arquivo em 2–3 linhas antes de criá-lo, aplicando TDD **Red → Green** nos 5 seams pré-acordados e commitando ao final de cada etapa validada.
+> Lista executável derivada de `SPEC.md` (V3) e `tasks/plan.md`.
+> Regra de ouro: **uma etapa por vez**, sempre explicando cada arquivo em 2–3 linhas antes de criá-lo, aplicando TDD **Red → Green** nos seams pré-acordados e commitando ao final de cada etapa validada.
 
 ---
 
 ## Task 1: Ambiente Python 3.11, Base de Conhecimento (`kb/`) e Chunking
 
-**Description:** Criar o ambiente virtual `.venv` (Python 3.11) com `requirements.txt` enxuto e `.env.example`, redigir 16 arquivos markdown curtos e fictícios da **Loja Aurora** em `kb/` cobrindo toda a jornada de e-commerce, e implementar o carregamento + chunking por parágrafo (máximo de 600 caracteres, overlap de 1 unidade) em `enxuto/chunking.py` guiado pelo Seam 1.
+**Description:** Criar o ambiente virtual `.venv` (Python 3.11) com `requirements.txt` enxuto e `.env.example`, redigir 16 arquivos markdown curtos e 100% fictícios da **Loja Aurora** em `kb/`, e implementar carregamento + chunking por parágrafo (≤600 caracteres, overlap de 1 unidade) em `enxuto/chunking.py` guiado pelo Seam 1.
 
 **Acceptance criteria:**
-- [ ] `.venv` criado com Python 3.11 e dependências de `requirements.txt` instaladas (`fastapi`, `uvicorn`, `httpx`, `python-dotenv`, `pytest`).
-- [ ] `kb/` contém 16 tópicos curtos e 100% fictícios da Loja Aurora (troca/devolução, troca de tamanho, prazos, frete grátis, rastreio, Pix, cartão, cupom, carrinho abandonado, cancelamento, reembolso, defeito/garantia, guia de medidas, horário de atendimento, endereço incorreto, nota fiscal).
-- [ ] `load_and_chunk_kb(kb_dir)` retorna chunks com `source`, `index` e `text`, nenhum chunk ultrapassa 600 caracteres e chunks sequenciais do mesmo documento preservam overlap de 1 unidade.
+- [ ] `.venv` criado com Python 3.11 e dependências base instaladas (`fastapi`, `uvicorn`, `httpx`, `python-dotenv`, `pytest`).
+- [ ] `kb/` contém 16 tópicos curtos e fictícios da Loja Aurora cobrindo toda a jornada de e-commerce.
+- [ ] `load_and_chunk_kb(kb_dir)` retorna chunks com `source`, `index` e `text`, nenhum chunk ultrapassa 600 caracteres e chunks consecutivos do mesmo arquivo preservam overlap de 1 unidade.
 
 **Verification:**
 - [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_chunking.py -v`
-- [ ] Checagem rápida: rodar comando Python listando quantidade de arquivos em `kb/` e total de chunks gerados
+- [ ] Checagem rápida: listar quantidade de tópicos em `kb/` e total de chunks gerados
 - [ ] Commit da Etapa 1 + push para `origin/main`
 
 **Dependencies:** None
@@ -24,7 +24,7 @@
 **Files likely touched:**
 - `requirements.txt`
 - `.env.example`
-- `kb/*.md` (16 tópicos curtos da Loja Aurora)
+- `kb/*.md` (16 tópicos Loja Aurora)
 - `enxuto/__init__.py`
 - `enxuto/chunking.py`
 - `tests/test_chunking.py`
@@ -35,12 +35,12 @@
 
 ## Task 2: Retrieval Híbrido (Python Puro) + Calibração Empírica e Portão RAG
 
-**Description:** Implementar em Python puro `enxuto/retrieval.py` combinando BM25 (`k1=1.2, b=0.75`) e TF-IDF (cosseno como *stand-in* local de embeddings densos), fusão por RRF (`k=60`, `TOP_K=3`), e o Portão RAG usando `LOCAL_TFIDF_THRESHOLD` calibrado empiricamente sobre a base `kb/` (mantendo `PROD_EMBEDDING_THRESHOLD = 0.70` documentado como referência da MC1 e nota sobre troca por embeddings + `pgvector` em produção).
+**Description:** Implementar em Python puro `enxuto/retrieval.py` combinando BM25 (`k1=1.2, b=0.75`) e TF-IDF (cosseno como *stand-in* local de embeddings densos), fusão por RRF (`k=60`, `TOP_K=3`), e o Portão RAG com `LOCAL_TFIDF_THRESHOLD` calibrado empiricamente (mantendo `PROD_EMBEDDING_THRESHOLD = 0.70` documentado como referência da MC1 e nota sobre embeddings reais + `pgvector` em produção).
 
 **Acceptance criteria:**
 - [ ] BM25 (`k1=1.2, b=0.75`), TF-IDF cosseno e RRF (`k=60`) implementados em Python puro sem `scikit-learn` nem `rank-bm25`.
-- [ ] Calibração empírica executada com bateria de perguntas *on-topic* e *off-topic*, com scores observados registrados em comentário no `enxuto/retrieval.py` justificando `LOCAL_TFIDF_THRESHOLD`.
-- [ ] `Retriever.search(query)` retorna até `TOP_K=3` resultados ranqueados para perguntas da base e lista vazia (Portão RAG acionado) para perguntas fora de escopo.
+- [ ] Bateria empírica *on-topic* vs *off-topic* executada sobre `kb/` com scores observados registrados em comentário no `enxuto/retrieval.py`.
+- [ ] `Retriever.search(query)` retorna até `TOP_K=3` resultados para perguntas da base e lista vazia (Portão RAG acionado) para perguntas fora de escopo.
 
 **Verification:**
 - [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_retrieval.py -v`
@@ -59,23 +59,23 @@
 
 ## Checkpoint 1: After Tasks 1–2
 - [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
-- [ ] Separação clara entre scores *on-topic* e *off-topic* validada empiricamente
-- [ ] Revisar com o Lucas antes de avançar para a Fase 2 (Agente + `/compare`)
+- [ ] Scores *on-topic* vs *off-topic* validados com margem segura para `LOCAL_TFIDF_THRESHOLD`
+- [ ] Revisar com o Lucas antes de avançar para a Etapa 3
 
 ---
 
 ## Task 3: Abstração `LLM_PROVIDER` (`offline`) e Agente (`verboso` vs `enxuto`)
 
-**Description:** Criar `enxuto/providers.py` com a interface de provider selecionada por `LLM_PROVIDER` e implementação `offline` padrão (zero rede, zero chave), e criar `enxuto/agent.py` orquestrando retrieval → Portão RAG → geração nos modos `verboso` (~4 mensagens com saudação/contexto/follow-up) e `enxuto` (1 mensagem direta + fonte + próxima ação), sempre retornando `{resposta, encontrou, fontes_usadas}`.
+**Description:** Criar `enxuto/providers.py` com a abstração `LLM_PROVIDER` e o provider `offline` padrão (zero rede, zero chave), e criar `enxuto/agent.py` em fluxo direto orquestrando retrieval → Portão RAG → modos `verboso` (~4 msgs) e `enxuto` (1 msg direta + fonte + próxima ação), sempre retornando `{resposta, encontrou, fontes_usadas}`.
 
 **Acceptance criteria:**
-- [ ] `Agent.reply(question, mode="enxuto")` retorna `encontrou=True`, exatamente 1 mensagem em `resposta` contendo resposta direta, fonte e próxima ação, e `fontes_usadas` contendo apenas fontes efetivamente utilizadas.
-- [ ] `Agent.reply(question, mode="verboso")` retorna `encontrou=True` e 3–4 mensagens em `resposta` sobre a mesma base/fontes.
-- [ ] Para pergunta fora de escopo, o Portão RAG devolve resposta fixa de "não encontrei" (`encontrou=False`, `fontes_usadas=[]`, `tokens=0`) e **não chama o provider** (verificado com espião/stub no teste).
+- [ ] `Agent.reply(question, mode="enxuto")` retorna `encontrou=True`, exatamente 1 mensagem direta com fonte + próxima ação e apenas fontes realmente usadas em `fontes_usadas`.
+- [ ] `Agent.reply(question, mode="verboso")` retorna `encontrou=True` e 3–4 mensagens sobre a mesma base/fontes.
+- [ ] Para pergunta fora de escopo, o Portão RAG retorna mensagem fixa de "não encontrei" (`encontrou=False`, `fontes_usadas=[]`, `tokens=0`) e **não chama o provider**.
 
 **Verification:**
 - [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_agent.py -v`
-- [ ] Teste manual via CLI com 1 pergunta *on-topic* (ex.: troca de tamanho) e 1 *off-topic* (ex.: previsão do tempo)
+- [ ] Teste manual via CLI com 1 pergunta *on-topic* e 1 *off-topic*
 - [ ] Commit da Etapa 3 + push para `origin/main`
 
 **Dependencies:** Task 2
@@ -89,19 +89,19 @@
 
 ---
 
-## Task 4: Medidor de Custo (`pricing.py`) e Tela `/compare` (`app.py`)
+## Task 4: Medidor de Custo (`pricing.py`), API `/compare` (`app.py`) e Front-end React (`frontend/`)
 
-**Description:** Implementar `enxuto/pricing.py` com as tarifas Meta Brasil de 01/10/2026 (`service/utility/auth = US$ 0,0068`, `marketing = US$ 0,0625`), câmbio configurável (`USD_TO_BRL`, padrão `5.80`) e economia percentual; implementar `enxuto/app.py` (FastAPI) expondo `GET /compare` (página HTML simples lado a lado) e `POST /compare` (API JSON) funcionando 100% offline.
+**Description:** Implementar `enxuto/pricing.py` (tarifas Meta Brasil 01/10/2026 + referência Espanha comentada + câmbio USD/BRL ao vivo opcional com cache e fallback `5.80` + economia %), `enxuto/app.py` (FastAPI servindo `POST /compare` com contrato JSON oficial e arquivos estáticos de `frontend/dist/`), e o front-end React + Vite + TypeScript + Tailwind em `frontend/` com os 7 componentes nomeados e paleta inspirada na Blip 2026 (sem logo/mascote, sem CDN).
 
 **Acceptance criteria:**
-- [ ] `calculate_cost` calcula exatamente USD, BRL (com câmbio configurável) e `compare_costs` calcula economia percentual (ex.: 4 msgs vs 1 msg = 75%).
-- [ ] `POST /compare` recebe `{pergunta, usd_to_brl?}` e devolve os blocos `verboso`, `enxuto` e `economia_percentual` com mensagens, custos, tokens estimados, `encontrou` e `fontes_usadas`.
-- [ ] `GET /compare` renderiza interface web limpa lado a lado (sem build frontend) com exemplos clicáveis de pergunta *on-topic* e *off-topic*.
+- [ ] `calculate_cost` e `compare_costs` calculam exatamente USD, BRL (com fallback de câmbio testado sem rede via mock) e economia %.
+- [ ] `POST /compare` retorna exatamente o contrato JSON da `SPEC.md` V3 (`encontrou`, `fontes_usadas`, `provider`, `usd_to_brl`, `cambio_fonte`, `usou_mcp`, `pii_mascarado`, `verboso`, `enxuto`, `economia`).
+- [ ] `frontend/` compila com `npm run build` sem erros TypeScript, usa zero CDN, exibe os 7 componentes (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), selo de Portão RAG e rodapé de projeto independente.
 
 **Verification:**
 - [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_pricing.py tests/test_compare.py -v`
-- [ ] Regressão completa (todos os 5 seams): `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Teste manual: subir `.\.venv\Scripts\python.exe -m uvicorn enxuto.app:app --reload` e validar `http://127.0.0.1:8000/compare` offline
+- [ ] Build front: `cd frontend; npm install; npm run build; cd ..`
+- [ ] Teste manual offline: `.\.venv\Scripts\python.exe -m uvicorn enxuto.app:app --reload` e abrir `http://127.0.0.1:8000/compare`
 - [ ] Commit da Etapa 4 + push para `origin/main`
 
 **Dependencies:** Task 3
@@ -111,58 +111,142 @@
 - `enxuto/app.py`
 - `tests/test_pricing.py`
 - `tests/test_compare.py`
+- `frontend/*` (Vite + React + TS + Tailwind + 7 componentes)
 
-**Estimated scope:** Medium
-
----
-
-## Checkpoint 2: After Tasks 3–4 (Demo Offline Completa)
-- [ ] Todos os 5 seams públicos passam em `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Demo offline funciona em `http://127.0.0.1:8000/compare` mostrando ~4 msgs (`US$ 0,0272`) vs 1 msg (`US$ 0,0068`, ~75% de economia)
-- [ ] Pergunta fora de escopo cai no Portão RAG com 0 tokens de geração
-- [ ] Revisar com o Lucas antes de avançar para os providers ao vivo
+**Estimated scope:** Medium (split natural: back-end pricing/API + front-end React no mesmo entregável testável)
 
 ---
 
-## Task 5: Providers Ao Vivo (`groq`, `openrouter`, `gemini`) atrás da mesma abstração
+## Checkpoint 2: After Tasks 3–4 (Demo Offline Completa!)
+- [ ] Todos os 5 seams do núcleo passam em `.\.venv\Scripts\python.exe -m pytest -v`
+- [ ] Demo offline funciona em `http://127.0.0.1:8000/compare` com visual limpo de tela compartilhada
+- [ ] Revisar visual e comportamento com o Lucas antes de adicionar LangGraph
 
-**Description:** Estender `enxuto/providers.py` para suportar `LLM_PROVIDER=groq` (primeiro), `openrouter` e `gemini` usando `httpx`, lendo chaves exclusivamente via variáveis de ambiente (`GROQ_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`) e mantendo o Portão RAG e a saída estruturada garantidos antes e depois da chamada ao modelo.
+---
+
+## Task 5: Orquestração com LangGraph (`enxuto/graph.py`)
+
+**Description:** Adicionar `langgraph` ao `requirements.txt` e implementar `enxuto/graph.py` modelando o fluxo do agente como grafo tipado (`TypedDict`) pequeno e explícito: `retrieval → portão RAG (aresta condicional) → geracao / nao_encontrou → medicao_custo`, sem persistência/checkpointer, conectando o `app.py` ao grafo sem alterar nenhum comportamento validado pelos seams.
 
 **Acceptance criteria:**
-- [ ] Seleção por `LLM_PROVIDER` instancia corretamente `offline`, `groq`, `openrouter` ou `gemini` (e falha com mensagem clara se a chave obrigatória estiver ausente).
-- [ ] Respostas dos providers respeitam `{resposta, encontrou, fontes_usadas}`, filtrando `fontes_usadas` para aceitar apenas fontes realmente recuperadas no RAG.
-- [ ] Testes automatizados validam payloads/respostas HTTP dos providers sem rede via `httpx.MockTransport` (zero chamada externa na suíte).
+- [ ] `enxuto/graph.py` expõe grafo explícito cujos nós delegam às funções puras já testadas (`retrieval`, `agent`, `pricing`).
+- [ ] Aresta condicional do Portão RAG desvia diretamente para `nao_encontrou` sem chamar o nó de geração quando `encontrou=False`.
+- [ ] Todos os testes existentes (`test_agent.py` e `test_compare.py`) continuam passando integralmente sem alteração de comportamento.
 
 **Verification:**
+- [ ] `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`
 - [ ] `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Teste opcional ao vivo (se Lucas configurar `GROQ_API_KEY` localmente no `.env` não versionado)
 - [ ] Commit da Etapa 5 + push para `origin/main`
 
 **Dependencies:** Task 4
 
 **Files likely touched:**
-- `enxuto/providers.py`
-- `tests/test_agent.py` (ou 1 bloco enxuto de contrato de provider mantendo suíte pequena)
+- `requirements.txt`
+- `enxuto/graph.py`
+- `enxuto/app.py`
 
 **Estimated scope:** Small
 
 ---
 
-## Task 6: `README.md` e Revisão Final para a Entrevista
+## Task 6: Providers Ao Vivo (`groq`, `openrouter`, `gemini`)
 
-**Description:** Escrever `README.md` claro e direto contendo a história do projeto (dor de custo por mensagem WhatsApp Brasil), explicação visual da arquitetura e de cada arquivo em 1 frase, tabela da calibração empírica do TF-IDF vs `0,70` da MC1, comando único para rodar offline e o roteiro de demo de 2 minutos.
+**Description:** Estender `enxuto/providers.py` para suportar `LLM_PROVIDER=groq` (primeiro), `openrouter` e `gemini` via `httpx`, lendo chaves apenas de variáveis de ambiente, garantindo saída estruturada, filtragem estrita de `fontes_usadas` aos chunks recuperados e fallback seguro de erro.
 
 **Acceptance criteria:**
-- [ ] `README.md` permite subir e testar a demo offline em menos de 1 minuto seguindo os comandos documentados.
-- [ ] Tabela de arquivos permite ao Lucas explicar cada módulo em 1 frase.
-- [ ] Roteiro de demo de 2 minutos (Dor → Demo → Arquitetura → Próximo passo) incluído e alinhado aos números reais da aplicação.
+- [ ] `LLM_PROVIDER` seleciona `offline`, `groq`, `openrouter` ou `gemini` com erro claro se a chave obrigatória não estiver definida.
+- [ ] `fontes_usadas` devolvidas pelo modelo são sempre sanitizadas contra as fontes realmente recuperadas no RAG.
+- [ ] Testes de contrato dos providers rodam sem rede via `httpx.MockTransport` (zero chamada externa na suíte).
 
 **Verification:**
 - [ ] `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Verificação manual do roteiro completo de 2 minutos em `/compare`
-- [ ] `git status` limpo, conferência de ausência de `.env`/segredos, commit final + push para `origin/main`
+- [ ] Teste opcional ao vivo se o Lucas colocar `GROQ_API_KEY` no `.env` local (não versionado)
+- [ ] Commit da Etapa 6 + push para `origin/main`
 
 **Dependencies:** Task 5
+
+**Files likely touched:**
+- `enxuto/providers.py`
+- `tests/test_agent.py`
+
+**Estimated scope:** Small
+
+---
+
+## Checkpoint 3: After Tasks 5–6
+- [ ] `.\.venv\Scripts\python.exe -m pytest -v` passa 100%
+- [ ] Decidir com o Lucas a execução da Etapa 7a (PII) e da Etapa 7b (MCP — opcional) conforme o prazo da entrevista
+
+---
+
+## Task 7a: Mascaramento Determinístico de PII (`enxuto/pii.py`)
+
+**Description:** Implementar `enxuto/pii.py` em Python puro (zero nova dependência) mascarando CPF, cartão, e-mail e telefone via regex antes do retrieval e de qualquer chamada de LLM, preservando códigos de pedido no padrão `AUR-XXXX`; conectar como nó inicial do grafo `enxuto/graph.py` e expor `pii_mascarado` no `/compare` com selo discreto no front.
+
+**Acceptance criteria:**
+- [ ] `mask_pii(text)` mascara CPF, cartão, e-mail e telefone (`[CPF]`, `[CARTAO]`, `[EMAIL]`, `[TELEFONE]`) e retorna `(texto_mascarado, pii_mascarado)`.
+- [ ] Código de pedido `AUR-1042` **não** é mascarado (zero falso positivo).
+- [ ] O nó inicial do grafo mascara a pergunta antes do retrieval/LLM e o front exibe selo discreto quando `pii_mascarado=true`.
+
+**Verification:**
+- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_pii.py -v`
+- [ ] Regressão: `.\.venv\Scripts\python.exe -m pytest -v`
+- [ ] Commit da Etapa 7a + push para `origin/main`
+
+**Dependencies:** Task 6
+
+**Files likely touched:**
+- `enxuto/pii.py`
+- `enxuto/graph.py`
+- `enxuto/app.py`
+- `tests/test_pii.py`
+
+**Estimated scope:** Small
+
+---
+
+## Task 7b *(Opcional — primeiro corte se o tempo apertar)*: Servidor MCP `loja-tools`
+
+**Description:** Criar o servidor MCP local via `stdio` em `mcp_server/loja_tools.py` expondo `consultar_pedido` e `verificar_estoque` sobre dados 100% fictícios da Loja Aurora, cliente `mcp_server/client.py` com timeout/fallback seguro, nó de ferramenta no grafo LangGraph e selo `"consultou via MCP"` no front.
+
+**Acceptance criteria:**
+- [ ] Pergunta de consulta de pedido (`AUR-1042`) ou estoque aciona `loja-tools` via MCP: modo `verboso` narra cada passo em várias mensagens e modo `enxuto` entrega tudo em 1 mensagem com `usou_mcp=true`.
+- [ ] Se o servidor MCP falhar ou estiver indisponível, perguntas sobre a base `kb/` continuam funcionando normalmente (fallback sem erro).
+- [ ] Front exibe selo `"consultou via MCP"` quando `usou_mcp=true`.
+
+**Verification:**
+- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_mcp.py -v`
+- [ ] Regressão completa: `.\.venv\Scripts\python.exe -m pytest -v`
+- [ ] Commit da Etapa 7b + push para `origin/main`
+
+**Dependencies:** Task 7a
+
+**Files likely touched:**
+- `requirements.txt` (adiciona `mcp`)
+- `mcp_server/loja_tools.py`
+- `mcp_server/client.py`
+- `enxuto/graph.py`
+- `tests/test_mcp.py`
+
+**Estimated scope:** Medium
+
+---
+
+## Task 8: `README.md` e Revisão Final para Entrevista
+
+**Description:** Redigir `README.md` direto e apresentável com a história do projeto (dor das tarifas Meta BR/Espanha + pesos do índice Qualidade das Conversas da Blip), diagrama e tabela explicando cada arquivo em 1 frase, tabela da calibração empírica de `LOCAL_TFIDF_THRESHOLD` vs `0,70` da MC1, setup em 1 comando offline e o roteiro de demo de 2 minutos.
+
+**Acceptance criteria:**
+- [ ] Qualquer pessoa sobe e testa a demo offline seguindo o `README.md` em menos de 1 minuto.
+- [ ] Todos os arquivos do repositório estão listados com explicação de 1 frase.
+- [ ] Roteiro de demo de 2 minutos (Dor → Demo → Arquitetura + Qualidade das Conversas → Próximo passo) alinhado aos números reais da aplicação.
+
+**Verification:**
+- [ ] `.\.venv\Scripts\python.exe -m pytest -v`
+- [ ] Dry-run manual do roteiro de 2 minutos em `http://127.0.0.1:8000/compare`
+- [ ] `git status` limpo, confirmação de ausência de `.env`/chaves/`docs/*.pdf`, commit final + push para `origin/main`
+
+**Dependencies:** Task 7a (ou Task 7b se mantida)
 
 **Files likely touched:**
 - `README.md`
@@ -171,6 +255,6 @@
 
 ---
 
-## Checkpoint 3: Complete
-- [ ] Todos os critérios da Seção 8 de `SPEC.md` marcados e validados
-- [ ] Repositório `https://github.com/lcs-rg/enxuto` atualizado e limpo para apresentação na entrevista
+## Checkpoint 4: Complete
+- [ ] Todos os critérios da Seção 8 de `SPEC.md` V3 atendidos
+- [ ] Repositório público `https://github.com/lcs-rg/enxuto` limpo e pronto para entrevista
