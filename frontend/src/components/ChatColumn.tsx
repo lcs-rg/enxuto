@@ -55,7 +55,7 @@ export function ChatColumn({
         </div>
         <span
           className={[
-            "rounded-full px-3 py-1 text-xs sm:text-sm font-bold tabular-nums",
+            "whitespace-nowrap shrink-0 rounded-full px-3 py-1 text-xs sm:text-sm font-bold tabular-nums",
             showSkeleton
               ? "bg-white/15 text-white/90"
               : isEnxuto
@@ -86,7 +86,7 @@ export function ChatColumn({
           )}
           {piiMascarado && (
             <span className="rounded-full bg-neutral-800 px-3 py-0.5 text-white">
-              PII mascarado antes do LLM
+              PII mascarado antes do retrieval e do LLM
             </span>
           )}
         </div>
@@ -144,8 +144,8 @@ export function ChatColumn({
       </div>
 
       {/* Rodapé de grounding: apenas fontes usadas */}
-      <footer className="border-t border-neutral-200 bg-white px-5 py-2.5 text-xs text-neutral-600">
-        <span className="font-semibold text-neutral-700">Fontes usadas: </span>
+      <footer className="border-t border-neutral-200 bg-white px-5 py-2.5 text-xs text-neutral-700">
+        <span className="font-semibold text-neutral-900">Fontes usadas: </span>
         {showSkeleton ? (
           <span className="inline-block h-3.5 w-36 align-middle rounded bg-neutral-200 animate-skeleton ml-1" />
         ) : fontesUsadas.length > 0 ? (
@@ -160,7 +160,7 @@ export function ChatColumn({
             ))}
           </span>
         ) : (
-          <span className="text-neutral-500">Nenhuma (bloqueado pelo Portão RAG)</span>
+          <span className="text-neutral-700">Nenhuma (bloqueado pelo Portão RAG)</span>
         )}
       </footer>
     </section>

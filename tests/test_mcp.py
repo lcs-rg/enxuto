@@ -42,6 +42,14 @@ def test_mcp_consultar_pedido_via_stdio_contrasts_verboso_vs_enxuto(retriever: R
     assert "BR987654321AUR" in data["enxuto"]["mensagens"][0]
     assert data["economia"]["percentual"] == pytest.approx(75.0)
 
+    # Garante alinhamento exato do pedido AUR-5290 com o roteiro da demo (Ponto Parceiro SP / RET-5290-SP)
+    resp_5290 = client.post("/compare", json={"pergunta": "Qual o status do pedido AUR-5290?"})
+    assert resp_5290.status_code == 200
+    data_5290 = resp_5290.json()
+    assert data_5290["usou_mcp"] is True
+    assert "Ponto Parceiro" in data_5290["enxuto"]["mensagens"][0]
+    assert "RET-5290-SP" in data_5290["enxuto"]["mensagens"][0]
+
 
 def test_mcp_verificar_estoque_via_stdio_returns_grounded_stock(retriever: Retriever) -> None:
     """Consulta de estoque aciona verificar_estoque no servidor MCP loja-tools."""

@@ -1,7 +1,7 @@
 # Pré-venda e Aviso de Reposição de Estoque
 
-Peças de edição limitada da Loja Aurora podem ser adquiridas em pré-venda com data estimada de envio informada claramente na página do produto. Se o pedido misturar um item em pré-venda com itens à pronta entrega, enviamos tudo junto na data da pré-venda ou em envios separados se você optar no carrinho.
+Peças em pré-venda da Loja Aurora têm data estimada de envio informada na página do produto (com opção de envio separado ou junto de itens à pronta entrega). Para tamanhos esgotados, cadastre seu e-mail no botão "Avise-me": nossa reposição ocorre a cada 15 dias com alerta prioritário.
 
-Quando um tamanho está esgotado, você pode cadastrar seu e-mail no botão "Avise-me quando voltar" diretamente na página da peça. Nossa reposição de coleções principais acontece a cada 15 dias e os inscritos recebem o alerta com prioridade.
+Em compras mistas (pré-venda + pronta entrega), escolher envios separados no carrinho antecipa a chegada dos itens disponíveis sem aguardar o lote da pré-venda.
 
 Próxima ação: clique em "Avise-me" na página da peça desejada em lojaaurora.exemplo ou verifique o estoque em tempo real informando o nome do produto e o tamanho.

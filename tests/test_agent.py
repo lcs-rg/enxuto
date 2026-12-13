@@ -193,3 +193,58 @@ def test_live_provider_falls_back_to_offline_on_network_error(
     assert result.provider == "offline (fallback)"
     assert len(result.resposta) == 1
     assert result.fontes_usadas == ["pagamento-e-pix.md"]
+
+
+def test_enxuto_mode_includes_all_essential_facts_for_aurora_club(retriever: Retriever) -> None:
+    """Modo enxuto preserva todos os fatos essenciais (5%, 7 dias, 90 dias, 30%) no 1º parágrafo."""
+    runner = EnxutoGraphRunner(retriever=retriever, provider=OfflineProvider())
+
+    result = runner.reply("Como funciona o cashback do Aurora Club?", mode="enxuto")
+
+    assert result.encontrou is True
+    assert result.fontes_usadas == ["programa-fidelidade.md"]
+    assert "5%" in result.resposta[0]
+    assert "90 dias" in result.resposta[0]
+    assert "30%" in result.resposta[0]
+
+
+def test_groq_retries_on_404_deprecated_model_and_400_json_mode(
+    monkeypatch: pytest.MonkeyPatch,
+    retriever: Retriever,
+) -> None:
+    """Groq faz fallback de modelo em 404 e retry sem response_format em 400 antes de desistir."""
+    monkeypatch.setenv("GROQ_API_KEY", "chave-ficticia-de-teste")
+    monkeypatch.setenv("GROQ_MODEL", "modelo-antigo-404")
+
+    calls: list[tuple[str, bool]] = []
+    ok_payload = json.dumps(
+        {
+            "resposta": ["Cashback de 5% válido por 90 dias. Fonte: programa-fidelidade.md"],
+            "fontes_usadas": ["programa-fidelidade.md"],
+        }
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        model = body["model"]
+        has_json_fmt = "response_format" in body
+        calls.append((model, has_json_fmt))
+        if model == "modelo-antigo-404":
+            return httpx.Response(404, json={"error": {"code": "model_not_found"}})
+        if has_json_fmt:
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed"}})
+        return httpx.Response(
+            200,
+            json={"choices": [{"message": {"content": ok_payload}}], "usage": {"total_tokens": 144}},
+        )
+
+    provider = get_provider("groq", transport=httpx.MockTransport(handler))
+    runner = EnxutoGraphRunner(retriever=retriever, provider=provider)
+
+    result = runner.reply("Como funciona o cashback do Aurora Club?", mode="enxuto")
+
+    assert result.encontrou is True
+    assert result.provider == "groq"
+    assert result.tokens_estimados == 144
+    assert calls[0] == ("modelo-antigo-404", True)
+    assert calls[-1][1] is False

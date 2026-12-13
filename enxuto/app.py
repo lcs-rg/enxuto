@@ -16,10 +16,11 @@ from enxuto.pricing import ExchangeRateProvider, compare_costs
 from enxuto.providers import FALLBACK_PROVIDER_NAME, get_provider
 from enxuto.retrieval import Retriever
 
-load_dotenv()
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(PROJECT_ROOT / ".env")
 
-DEFAULT_KB_DIR = Path(__file__).resolve().parent.parent / "kb"
-DEFAULT_FRONTEND_DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+DEFAULT_KB_DIR = PROJECT_ROOT / "kb"
+DEFAULT_FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 DEFAULT_RATE_LIMIT_PER_MINUTE = 20
 
 
@@ -137,6 +138,7 @@ def create_app(
             "cambio_fonte": fx.fonte,
             "usou_mcp": enxuto_state.get("usou_mcp", False),
             "pii_mascarado": enxuto_state.get("pii_mascarado", False),
+            "pergunta_exibicao": enxuto_state.get("pergunta", question),
             "verboso": {
                 "mensagens": verboso_state["resposta"],
                 "custo_usd": verboso_cost.custo_usd,

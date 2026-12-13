@@ -22,7 +22,8 @@ function formatNow(): string {
 
 export default function App() {
   const [question, setQuestion] = useState(INITIAL_QUESTION);
-  const [submittedQuestion, setSubmittedQuestion] = useState(INITIAL_QUESTION);
+  const [pendingQuestion, setPendingQuestion] = useState(INITIAL_QUESTION);
+  const [displayedQuestion, setDisplayedQuestion] = useState(INITIAL_QUESTION);
   const [result, setResult] = useState<CompareResponse | null>(null);
   const [timestamp, setTimestamp] = useState<string>(formatNow());
   const [loading, setLoading] = useState(false);
@@ -52,7 +53,7 @@ export default function App() {
 
     setLoading(true);
     setError(null);
-    setSubmittedQuestion(trimmed);
+    setPendingQuestion(trimmed);
     setTimestamp(formatNow());
 
     clearSkeletonTimer();
@@ -85,6 +86,7 @@ export default function App() {
       if (controller.signal.aborted) return;
 
       setResult(payload);
+      setDisplayedQuestion(payload.pergunta_exibicao || trimmed);
       setRunId((id) => id + 1);
       setTimestamp(formatNow());
 
@@ -211,16 +213,16 @@ export default function App() {
           </div>
         )}
 
-        {/* 3 & 4. Duas colunas lado a lado + cartões de métricas */}
+        {/* 3 & 4. Duas colunas lado a lado + cartões de métricas (esmaece resultado anterior durante loading) */}
         {(result || showSkeleton) && (
-          <>
+          <div className={loading && !showSkeleton ? "space-y-4 opacity-45 transition-opacity duration-150" : "space-y-4"}>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
               <div className="flex flex-col gap-3">
                 <ChatColumn
                   title="Modo Verboso"
                   subtitle="Contexto longo, confirmações e follow-up em múltiplas mensagens"
                   variant="verboso"
-                  question={submittedQuestion}
+                  question={showSkeleton ? pendingQuestion : displayedQuestion}
                   messages={result?.verboso.mensagens ?? []}
                   timestamp={timestamp}
                   encontrou={result?.encontrou ?? true}
@@ -250,7 +252,7 @@ export default function App() {
                   title="Modo Enxuto"
                   subtitle="Resposta direta + fonte + próxima ação em 1 única mensagem"
                   variant="enxuto"
-                  question={submittedQuestion}
+                  question={showSkeleton ? pendingQuestion : displayedQuestion}
                   messages={result?.enxuto.mensagens ?? []}
                   timestamp={timestamp}
                   encontrou={result?.encontrou ?? true}
@@ -285,12 +287,12 @@ export default function App() {
               runId={runId}
               showSkeleton={showSkeleton}
             />
-          </>
+          </div>
         )}
       </main>
 
       {/* Rodapé de transparência e não afiliação */}
-      <footer className="border-t border-neutral-200 bg-white py-3 px-5 text-center text-xs text-neutral-500">
+      <footer className="border-t border-neutral-200 bg-white py-3 px-5 text-center text-xs text-neutral-700">
         Enxuto — Projeto independente de estudo sobre eficiência em agentes conversacionais, sem
         afiliação com a Blip ou com a Meta. Todos os dados da Loja Aurora são fictícios.
       </footer>

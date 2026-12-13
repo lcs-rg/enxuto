@@ -70,17 +70,17 @@ export function QuestionChips({ activeQuestion, onSelect }: QuestionChipsProps) 
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5" role="group" aria-label="Trilhas de demonstração">
       {CHIP_GROUPS.map((group) => (
         <div key={group.title} className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 mr-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-700 mr-1">
             {group.title}
           </span>
           {group.chips.map((chip) => {
             const isSelected = activeQuestion.trim() === chip.question;
             const toneClass =
               group.tone === "guardrail"
-                ? "bg-neutral-100 text-neutral-800 ring-1 ring-neutral-300/80 hover:bg-neutral-200"
+                ? "bg-white text-blip-night ring-1 ring-neutral-400 hover:ring-blip-action hover:bg-blip-light/25"
                 : group.tone === "mcp"
-                  ? "bg-blip-night/8 text-blip-dark ring-1 ring-blip-action/30 hover:bg-blip-light/60"
-                  : "bg-blip-light/45 text-blip-night hover:bg-blip-light/85";
+                  ? "bg-blip-night/8 text-blip-dark ring-1 ring-blip-action/40 hover:bg-blip-light/60"
+                  : "bg-blip-light/50 text-blip-night ring-1 ring-blip-light hover:bg-blip-light/90";
 
             return (
               /* Ação frequente: sem animação de clique/hover; foco por teclado nítido; nunca bloqueia interrupção */
@@ -92,7 +92,7 @@ export function QuestionChips({ activeQuestion, onSelect }: QuestionChipsProps) 
                 className={[
                   "min-h-[34px] rounded-full px-3 py-1 text-xs sm:text-sm font-medium cursor-pointer",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blip-action focus-visible:ring-offset-2",
-                  isSelected ? "bg-blip-action text-white ring-1 ring-blip-action" : toneClass,
+                  isSelected ? "bg-blip-action text-white ring-2 ring-blip-dark" : toneClass,
                 ].join(" ")}
               >
                 {chip.label}

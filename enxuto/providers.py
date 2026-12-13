@@ -9,10 +9,12 @@ import httpx
 
 from enxuto.chunking import Chunk
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("uvicorn.error")
 
 Mode = Literal["verboso", "enxuto"]
 FALLBACK_PROVIDER_NAME = "offline (fallback)"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
+GROQ_FALLBACK_MODELS = ("openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct")
 
 
 @dataclass(frozen=True)
@@ -221,41 +223,98 @@ class _OpenAICompatibleProvider:
         api_url: str,
         api_key: str,
         model: str,
-        timeout_seconds: float = 15.0,
+        fallback_models: tuple[str, ...] = (),
+        timeout_seconds: float = 20.0,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self.name = name
         self._api_url = api_url
         self._api_key = api_key
         self._model = model
+        self._fallback_models = fallback_models
         self._timeout = timeout_seconds
         self._transport = transport
         self._fallback = OfflineProvider()
 
-    def _call_chat_json(self, system_prompt: str, user_prompt: str) -> tuple[str, int]:
-        payload = {
-            "model": self._model,
+    def _post_completion(
+        self,
+        client: httpx.Client,
+        *,
+        model: str,
+        system_prompt: str,
+        user_prompt: str,
+        use_json_mode: bool,
+    ) -> httpx.Response:
+        payload: dict[str, Any] = {
+            "model": model,
             "temperature": 0.2,
-            "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
         }
+        if use_json_mode:
+            payload["response_format"] = {"type": "json_object"}
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "Enxuto/1.0 (FastAPI)",
         }
-        with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
-            resp = client.post(self._api_url, json=payload, headers=headers)
-            resp.raise_for_status()
-            body = resp.json()
+        return client.post(self._api_url, json=payload, headers=headers)
 
-        raw_text = body["choices"][0]["message"]["content"]
-        tokens = int(body.get("usage", {}).get("total_tokens", 0)) or (
-            estimate_tokens(system_prompt + user_prompt) + estimate_tokens(raw_text)
-        )
-        return raw_text, tokens
+    def _call_chat_json(self, system_prompt: str, user_prompt: str) -> tuple[str, int]:
+        models_to_try = (self._model, *(m for m in self._fallback_models if m != self._model))
+        last_error: Exception | None = None
+
+        with httpx.Client(timeout=self._timeout, transport=self._transport) as client:
+            for model in models_to_try:
+                resp = self._post_completion(
+                    client,
+                    model=model,
+                    system_prompt=system_prompt,
+                    user_prompt=user_prompt,
+                    use_json_mode=True,
+                )
+                # Alguns modelos rejeitam response_format=json_object com 400 (json_validate_failed):
+                # refaz 1 tentativa sem response_format pois _parse_structured_response já faz parsing seguro.
+                if resp.status_code == 400:
+                    logger.warning(
+                        "Provider '%s' (%s) retornou HTTP 400 (%s); tentando novamente sem response_format.",
+                        self.name,
+                        model,
+                        resp.text[:200],
+                    )
+                    resp = self._post_completion(
+                        client,
+                        model=model,
+                        system_prompt=system_prompt,
+                        user_prompt=user_prompt,
+                        use_json_mode=False,
+                    )
+
+                if resp.status_code == 404 and model != models_to_try[-1]:
+                    logger.warning(
+                        "Modelo '%s' indisponível em '%s' (HTTP 404: %s); tentando fallback.",
+                        model,
+                        self.name,
+                        resp.text[:200],
+                    )
+                    continue
+
+                if resp.is_error:
+                    detail = resp.text[:300]
+                    last_error = RuntimeError(f"HTTP {resp.status_code}: {detail}")
+                    raise last_error
+
+                body = resp.json()
+                raw_text = body["choices"][0]["message"]["content"]
+                tokens = int(body.get("usage", {}).get("total_tokens", 0)) or (
+                    estimate_tokens(system_prompt + user_prompt) + estimate_tokens(raw_text)
+                )
+                return raw_text, tokens
+
+        raise last_error or RuntimeError(f"Nenhum modelo disponível para '{self.name}'.")
 
     def generate(self, question: str, chunks: list[Chunk], mode: Mode) -> ProviderOutput:
         system_prompt, user_prompt = _build_prompts(question, chunks, mode)
@@ -421,7 +480,8 @@ def get_provider(
             name="groq",
             api_url="https://api.groq.com/openai/v1/chat/completions",
             api_key=_require_env_key("GROQ_API_KEY", "groq"),
-            model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+            model=os.getenv("GROQ_MODEL", DEFAULT_GROQ_MODEL),
+            fallback_models=GROQ_FALLBACK_MODELS,
             transport=transport,
         )
 

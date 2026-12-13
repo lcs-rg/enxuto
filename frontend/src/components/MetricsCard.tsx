@@ -24,7 +24,7 @@ export function MetricsCard({ label, variant, metrics, showSkeleton }: MetricsCa
       ].join(" ")}
     >
       <div className="mb-2.5 flex items-center justify-between">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+        <span className="text-xs font-bold uppercase tracking-wider text-neutral-700">
           Métricas · {label}
         </span>
         {highCost && (
@@ -36,7 +36,7 @@ export function MetricsCard({ label, variant, metrics, showSkeleton }: MetricsCa
 
       <dl className="grid grid-cols-3 gap-2.5 tabular-nums">
         <div className="rounded-xl bg-[#F5F5F5] px-3 py-2.5">
-          <dt className="text-[11px] font-medium text-neutral-500">Mensagens</dt>
+          <dt className="text-xs font-medium text-neutral-700">Mensagens</dt>
           <dd
             className={[
               "mt-0.5 text-2xl font-bold",
@@ -52,7 +52,7 @@ export function MetricsCard({ label, variant, metrics, showSkeleton }: MetricsCa
         </div>
 
         <div className="rounded-xl bg-[#F5F5F5] px-3 py-2.5">
-          <dt className="text-[11px] font-medium text-neutral-500">Custo Meta</dt>
+          <dt className="text-xs font-medium text-neutral-700">Custo Meta</dt>
           <dd
             className={[
               "mt-0.5 text-lg sm:text-xl font-bold",
@@ -65,13 +65,13 @@ export function MetricsCard({ label, variant, metrics, showSkeleton }: MetricsCa
           >
             {showSkeleton ? "—" : `US$ ${animatedUsd.toFixed(4).replace(".", ",")}`}
           </dd>
-          <p className="text-xs font-medium text-neutral-600">
+          <p className="text-xs font-semibold text-neutral-700">
             {showSkeleton ? "calculando..." : `R$ ${animatedBrl.toFixed(4).replace(".", ",")}`}
           </p>
         </div>
 
         <div className="rounded-xl bg-[#F5F5F5] px-3 py-2.5">
-          <dt className="text-[11px] font-medium text-neutral-500">Tokens LLM (est.)</dt>
+          <dt className="text-xs font-medium text-neutral-700">Tokens LLM (est.)</dt>
           <dd className="mt-0.5 text-2xl font-bold text-[#141414]">
             {showSkeleton ? "—" : Math.round(animatedTokens)}
           </dd>

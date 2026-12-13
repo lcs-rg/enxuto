@@ -78,6 +78,10 @@ def test_graph_masks_pii_before_provider_and_compare_exposes_flag() -> None:
     assert resp.status_code == 200
     data = resp.json()
     assert data["pii_mascarado"] is True
+    assert "123.456.789-00" not in data["pergunta_exibicao"]
+    assert "ana@teste.com" not in data["pergunta_exibicao"]
+    assert "[CPF]" in data["pergunta_exibicao"]
+    assert "[EMAIL]" in data["pergunta_exibicao"]
     assert len(seen_questions) == 2
     assert all("123.456.789-00" not in q and "ana@teste.com" not in q for q in seen_questions)
     assert all("[CPF]" in q and "[EMAIL]" in q for q in seen_questions)

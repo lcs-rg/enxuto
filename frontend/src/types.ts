@@ -21,6 +21,7 @@ export interface CompareResponse {
   cambio_fonte: "ao_vivo" | "cache" | "configurado";
   usou_mcp: boolean;
   pii_mascarado: boolean;
+  pergunta_exibicao: string;
   verboso: ModeResult;
   enxuto: ModeResult;
   economia: SavingsResult;

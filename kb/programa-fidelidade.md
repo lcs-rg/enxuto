@@ -1,7 +1,7 @@
 # Programa de Fidelidade Aurora Club e Cashback
 
-Clientes cadastrados na Loja Aurora participam automaticamente do programa gratuito Aurora Club e acumulam 5% de cashback em todas as compras entregues. O saldo é liberado 7 dias corridos após a confirmação da entrega, depois do prazo de arrependimento.
+Clientes cadastrados na Loja Aurora participam automaticamente do Aurora Club gratuito: acumulam 5% de cashback em compras entregues (liberado em 7 dias corridos), válido por 90 dias corridos para cobrir até 30% de um novo pedido, sem valor mínimo.
 
-O cashback fica disponível por 90 dias corridos e pode cobrir até 30% do valor de um novo pedido, sem exigência de valor mínimo. O crédito é pessoal, vinculado ao CPF cadastrado, e pode ser combinado com o desconto de 5% do Pix.
+O crédito de cashback é pessoal, vinculado ao CPF cadastrado, e acumula normalmente com o desconto de 5% do Pix. Caso haja devolução do pedido original, o saldo proporcional é estornado automaticamente.
 
 Próxima ação: acesse Minha Conta > Aurora Club em lojaaurora.exemplo para consultar seu saldo disponível e ativar o resgate no próximo checkout.
