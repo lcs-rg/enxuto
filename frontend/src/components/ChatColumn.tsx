@@ -87,7 +87,7 @@ export const ChatColumn = memo(function ChatColumn({
     <section
       aria-labelledby={headingId}
       className={[
-        "flex flex-col rounded-2xl overflow-hidden border bg-white",
+        "flex-1 flex flex-col rounded-2xl overflow-hidden border bg-white",
         /* Von Restorff: moldura discreta no Verboso para a coluna Enxuto liderar o foco visual */
         isEnxuto ? "border-blip-action/75 shadow-sm" : "border-neutral-200",
       ].join(" ")}

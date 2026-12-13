@@ -6,6 +6,19 @@ Protótipo funcional de um agente de atendimento estilo WhatsApp para a loja fic
 
 ---
 
+## Prova Visual (Telas Reais)
+
+### 1. Comparação lado a lado — Verboso (4 msgs) vs. Enxuto (1 msg) · 75% de economia
+![Comparação Verboso 4 mensagens vs Enxuto 1 mensagem com faixa de 75% de economia](docs/screenshots/comparacao-troca-75.png)
+
+### 2. Ação via servidor MCP local (`loja-tools`) com selo e códigos exatos
+![Consulta de pedido via MCP com selo Consultou via MCP e economia de 75%](docs/screenshots/acao-mcp-pedido.png)
+
+### 3. Portão RAG — Pergunta fora de escopo bloqueada antes do LLM (0 tokens)
+![Portão RAG bloqueando pergunta fora de escopo com zero tokens de geração](docs/screenshots/portao-rag-fora-escopo.png)
+
+---
+
 ## Por que o Enxuto existe
 
 - Desde **01/07/2025**, a Meta passou a cobrar **por mensagem entregue** no WhatsApp Business Platform (não mais por janela de 24h).
@@ -69,8 +82,8 @@ flowchart TD
     PII -. "política / dúvida" .-> RET["retrieval\n(enxuto/retrieval.py — BM25 + TF-IDF + RRF, TOP_K=3)"]
     MCP -. "sucesso" .-> GMCP["geracao_mcp\n(verboso narra passos vs enxuto 1 msg)"]
     MCP -. "fallback se cair" .-> RET
-    RET -. "score ≥ 0,14 (on-topic)" .-> GEN["geracao\n(enxuto/agent.py + providers.py)"]
-    RET -. "score < 0,14 (Portão RAG)" .-> NF["nao_encontrou\n(resposta fixa, 0 tokens, sem chamar LLM)"]
+    RET -. "score ≥ 0,15 (on-topic)" .-> GEN["geracao\n(enxuto/agent.py + providers.py)"]
+    RET -. "score < 0,15 (Portão RAG)" .-> NF["nao_encontrou\n(resposta fixa, 0 tokens, sem chamar LLM)"]
     GMCP --> COST["medicao_custo\n(enxuto/pricing.py — USD/BRL + economia %)"]
     GEN --> COST
     NF --> COST
@@ -94,7 +107,7 @@ flowchart TD
 | [`enxuto/app.py`](enxuto/app.py) | Expõe `POST /compare` (com rate limit por IP), `GET /health` e serve o build estático do front-end React em `/` e `/compare`. |
 | [`frontend/src/`](frontend/src/) | Tela React + TypeScript + Tailwind com 7 componentes pequenos (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), sem CDN e sem regra de negócio no JS. |
 | [`Dockerfile`](Dockerfile) | Build multi-stage (Node 22 + Python 3.11 slim, usuário não-root, porta `7860`) empacotando toda a demo em 1 container. |
-| [`tests/`](tests/) | Suíte enxuta de TDD (48 testes) cobrindo exclusivamente os seams públicos, regressão de chips, guardião factual MCP, rate limit e fallback. |
+| [`tests/`](tests/) | Suíte enxuta de TDD (54 testes) cobrindo exclusivamente os seams públicos, regressão de chips/fontes, guardião factual MCP, rate limit e fallback. |
 
 ---
 

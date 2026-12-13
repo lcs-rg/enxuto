@@ -18,6 +18,12 @@ import type { CompareResponse, ModeResult, SavingsResult } from "./types";
 const INITIAL_QUESTION =
   "Comprei um vestido e ficou grande, como faço a troca de tamanho?";
 
+function getInitialQuestion(): string {
+  if (typeof window === "undefined") return INITIAL_QUESTION;
+  const fromQuery = new URLSearchParams(window.location.search).get("q")?.trim();
+  return fromQuery || INITIAL_QUESTION;
+}
+
 /* Limiar anti-flash: offline responde em ~15ms (nunca pisca skeleton); Groq (~1-2s) exibe progresso honesto */
 const SKELETON_DELAY_MS = 180;
 /* Teto do auto-grow do textarea (~6 linhas confortáveis em text-base antes de habilitar rolagem interna) */
@@ -62,9 +68,10 @@ function formatNow(): string {
 }
 
 export default function App() {
-  const [question, setQuestion] = useState(INITIAL_QUESTION);
-  const [pendingQuestion, setPendingQuestion] = useState(INITIAL_QUESTION);
-  const [displayedQuestion, setDisplayedQuestion] = useState(INITIAL_QUESTION);
+  const initialQuestionRef = useRef<string>(getInitialQuestion());
+  const [question, setQuestion] = useState(initialQuestionRef.current);
+  const [pendingQuestion, setPendingQuestion] = useState(initialQuestionRef.current);
+  const [displayedQuestion, setDisplayedQuestion] = useState(initialQuestionRef.current);
   const [result, setResult] = useState<CompareResponse | null>(null);
   const [timestamp, setTimestamp] = useState<string>(() => formatNow());
   const [loading, setLoading] = useState(false);
@@ -172,7 +179,7 @@ export default function App() {
   );
 
   useEffect(() => {
-    void runCompare(INITIAL_QUESTION);
+    void runCompare(initialQuestionRef.current);
     return () => {
       abortRef.current?.abort();
       clearSkeletonTimer();
