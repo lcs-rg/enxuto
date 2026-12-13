@@ -1,7 +1,7 @@
 interface QuestionChip {
   label: string;
   question: string;
-  kind?: "kb" | "offtopic";
+  kind?: "kb" | "mcp" | "offtopic";
 }
 
 const EXAMPLE_QUESTIONS: QuestionChip[] = [
@@ -31,6 +31,16 @@ const EXAMPLE_QUESTIONS: QuestionChip[] = [
     kind: "kb",
   },
   {
+    label: "Pedido AUR-1042 (MCP)",
+    question: "Qual o status e rastreio do pedido AUR-1042?",
+    kind: "mcp",
+  },
+  {
+    label: "Estoque Vestido M (MCP)",
+    question: "Tem estoque do Vestido Midi Linho tamanho M?",
+    kind: "mcp",
+  },
+  {
     label: "Fora de escopo (Portão RAG)",
     question: "Qual a previsão do tempo em São Paulo amanhã?",
     kind: "offtopic",
@@ -52,6 +62,7 @@ export function QuestionChips({ activeQuestion, disabled, onSelect }: QuestionCh
       {EXAMPLE_QUESTIONS.map((chip) => {
         const isSelected = activeQuestion.trim() === chip.question;
         const isOffTopic = chip.kind === "offtopic";
+        const isMcp = chip.kind === "mcp";
         return (
           <button
             key={chip.label}
@@ -64,7 +75,9 @@ export function QuestionChips({ activeQuestion, disabled, onSelect }: QuestionCh
                 ? "bg-blip-action text-white shadow-xs"
                 : isOffTopic
                   ? "bg-neutral-200 text-neutral-800 hover:bg-neutral-300"
-                  : "bg-blip-light/55 text-blip-night hover:bg-blip-light",
+                  : isMcp
+                    ? "bg-blip-night/10 text-blip-dark ring-1 ring-blip-action/40 hover:bg-blip-light/70"
+                    : "bg-blip-light/55 text-blip-night hover:bg-blip-light",
             ].join(" ")}
           >
             {chip.label}

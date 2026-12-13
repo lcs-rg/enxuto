@@ -1,4 +1,4 @@
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
@@ -10,8 +10,9 @@ from enxuto.agent import (
 from enxuto.chunking import Chunk
 from enxuto.pii import mask_pii
 from enxuto.pricing import CostEstimate, DEFAULT_USD_TO_BRL, calculate_cost
-from enxuto.providers import LLMProvider, Mode, OfflineProvider
+from enxuto.providers import LLMProvider, Mode, OfflineProvider, estimate_tokens
 from enxuto.retrieval import Retriever
+from mcp_server.client import LojaToolsMCPClient, detect_tool_intent
 
 
 class EnxutoState(TypedDict, total=False):
@@ -28,24 +29,137 @@ class EnxutoState(TypedDict, total=False):
     custo: CostEstimate
     provider: str
     usou_mcp: bool
+    ferramenta_mcp: str | None
+    dados_mcp: dict[str, Any] | None
     pii_mascarado: bool
 
 
-def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
-    """Monta o grafo explícito: mask_pii -> retrieval -> [portão RAG] -> geracao|nao_encontrou -> medicao_custo.
+def _format_mcp_messages(
+    tool_name: str,
+    data: dict[str, Any],
+    mode: Mode,
+) -> list[str]:
+    """Formata resposta de ação via MCP: verboso narra cada passo (4 msgs) vs enxuto (1 msg)."""
+    source = f"mcp:loja-tools/{tool_name}"
 
-    Sem checkpointer nem persistência no MVP: os nós apenas chamam as funções puras já testadas.
+    if tool_name == "consultar_pedido":
+        code = str(data.get("codigo_pedido", ""))
+        if not data.get("encontrado"):
+            msg = f"Pedido {code} não localizado na Loja Aurora. Confira o código AUR-XXXX em lojaaurora.exemplo/pedidos. Fonte: {source}"
+            if mode == "enxuto":
+                return [msg]
+            return [
+                f"Olá! Vou consultar o pedido {code} no sistema da Loja Aurora agora mesmo...",
+                "Estou verificando na base de pedidos aqui, só mais um segundo.",
+                f"Não localizei o código {code} nos pedidos registrados ({source}).",
+                "Você pode confirmar se o código está no padrão AUR-XXXX para eu consultar novamente?",
+            ]
+
+        item = data.get("item", "seu pedido")
+        status = data.get("status", "em processamento")
+        rastreio = data.get("rastreio", "-")
+        previsao = data.get("previsao", "-")
+        transportadora = data.get("transportadora", "transportadora")
+
+        if mode == "enxuto":
+            return [
+                f"Pedido {code} ({item}): {status} pela {transportadora} · Rastreio: {rastreio} · Previsão: {previsao}.\n"
+                f"Próxima ação: acompanhe em lojaaurora.exemplo/pedidos.\n"
+                f"Fonte: {source}"
+            ]
+
+        return [
+            f"Olá! Claro, vou consultar o pedido {code} no sistema da Loja Aurora agora mesmo, só um instante...",
+            f"Pronto, achei o seu pedido {code} ({item}) aqui no sistema!",
+            f"Ele está com status '{status}' via {transportadora}. O código de rastreio é {rastreio} com previsão de {previsao}. (Fonte: {source})",
+            "Você pode acompanhar também em lojaaurora.exemplo/pedidos. Posso ajudar com mais algum detalhe da entrega?",
+        ]
+
+    # Ferramenta verificar_estoque
+    produto = str(data.get("produto", "produto"))
+    tamanho = str(data.get("tamanho", ""))
+    disponivel = bool(data.get("disponivel"))
+    quantidade = int(data.get("quantidade", 0))
+
+    if disponivel:
+        status_text = f"disponível ({quantidade} unidades em estoque)"
+        action_text = "Próxima ação: adicione ao carrinho em lojaaurora.exemplo para reservar no pagamento."
+    else:
+        status_text = "esgotado no momento"
+        action_text = "Próxima ação: ative o 'Avise-me' na página do produto em lojaaurora.exemplo."
+
+    if mode == "enxuto":
+        return [
+            f"{produto} tamanho {tamanho}: {status_text}.\n"
+            f"{action_text}\n"
+            f"Fonte: {source}"
+        ]
+
+    return [
+        f"Olá! Vou consultar agora mesmo o estoque de {produto} no tamanho {tamanho} para você...",
+        "Pronto, acabei de receber o retorno do nosso estoque!",
+        f"O item {produto} (tamanho {tamanho}) está {status_text}. (Fonte: {source})",
+        f"{action_text} Gostaria que eu verificasse outro tamanho ou outra peça?",
+    ]
+
+
+def build_enxuto_graph(
+    retriever: Retriever,
+    provider: LLMProvider,
+    mcp_client: LojaToolsMCPClient | None = None,
+):
+    """Monta o grafo explícito do Enxuto (LangGraph sem checkpointer/persistência):
+
+    mask_pii -> [mcp_tool | retrieval]
+      - mcp_tool -> [geracao_mcp | fallback retrieval]
+      - retrieval -> [geracao | nao_encontrou] (Portão RAG)
+    -> medicao_custo -> END
     """
 
-    def mask_pii_node(state: EnxutoState) -> dict:
-        # Nó determinístico na entrada: dado sensível nunca chega ao retrieval nem ao LLM
+    def mask_pii_node(state: EnxutoState) -> dict[str, Any]:
+        # Nó determinístico na entrada: dado sensível nunca chega ao retrieval, MCP ou LLM
         pii = mask_pii(state["pergunta"])
         return {
             "pergunta": pii.masked_text,
             "pii_mascarado": pii.pii_mascarado,
+            "provider": provider.name,
+            "usou_mcp": False,
         }
 
-    def retrieval_node(state: EnxutoState) -> dict:
+    def route_after_pii(state: EnxutoState) -> Literal["mcp_tool", "retrieval"]:
+        if mcp_client is not None and detect_tool_intent(state["pergunta"]) is not None:
+            return "mcp_tool"
+        return "retrieval"
+
+    def mcp_tool_node(state: EnxutoState) -> dict[str, Any]:
+        assert mcp_client is not None
+        mcp_res = mcp_client.call_for_question(state["pergunta"])
+        if not mcp_res.usou_mcp or not mcp_res.ferramenta or not mcp_res.dados:
+            return {"usou_mcp": False, "ferramenta_mcp": None, "dados_mcp": None}
+        return {
+            "usou_mcp": True,
+            "ferramenta_mcp": mcp_res.ferramenta,
+            "dados_mcp": mcp_res.dados,
+        }
+
+    def route_after_mcp(state: EnxutoState) -> Literal["geracao_mcp", "retrieval"]:
+        # Se o servidor MCP cair ou falhar, faz fallback transparente para o fluxo normal da KB
+        return "geracao_mcp" if state.get("usou_mcp") else "retrieval"
+
+    def geracao_mcp_node(state: EnxutoState) -> dict[str, Any]:
+        tool_name = str(state["ferramenta_mcp"])
+        data = state["dados_mcp"] or {}
+        messages = _format_mcp_messages(tool_name=tool_name, data=data, mode=state["modo"])
+        tokens = estimate_tokens(state["pergunta"] + "\n" + "\n".join(messages))
+        return {
+            "resposta": messages,
+            "encontrou": True,
+            "fontes_usadas": [f"mcp:loja-tools/{tool_name}"],
+            "tokens_estimados": tokens,
+            "usou_mcp": True,
+        }
+
+    def retrieval_node(state: EnxutoState) -> dict[str, Any]:
         results = retriever.search(state["pergunta"])
         chunks = [item.chunk for item in results]
         return {
@@ -59,12 +173,13 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
         # Aresta condicional do Portão RAG: sem trecho acima do limiar, nunca entra em geração
         return "geracao" if state.get("encontrou") else "nao_encontrou"
 
-    def geracao_node(state: EnxutoState) -> dict:
+    def geracao_node(state: EnxutoState) -> dict[str, Any]:
         reply = generate_grounded_response(
             question=state["pergunta"],
             chunks=state["trechos"],
             mode=state["modo"],
             provider=provider,
+            pii_mascarado=state.get("pii_mascarado", False),
         )
         return {
             "resposta": reply.resposta,
@@ -73,8 +188,12 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
             "tokens_estimados": reply.tokens_estimados,
         }
 
-    def nao_encontrou_node(state: EnxutoState) -> dict:
-        reply = build_not_found_response(mode=state["modo"], provider_name=provider.name)
+    def nao_encontrou_node(state: EnxutoState) -> dict[str, Any]:
+        reply = build_not_found_response(
+            mode=state["modo"],
+            provider_name=provider.name,
+            pii_mascarado=state.get("pii_mascarado", False),
+        )
         return {
             "resposta": reply.resposta,
             "encontrou": reply.encontrou,
@@ -82,7 +201,7 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
             "tokens_estimados": reply.tokens_estimados,
         }
 
-    def medicao_custo_node(state: EnxutoState) -> dict:
+    def medicao_custo_node(state: EnxutoState) -> dict[str, Any]:
         cost = calculate_cost(
             messages=len(state["resposta"]),
             estimated_tokens=state["tokens_estimados"],
@@ -92,13 +211,30 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
 
     graph = StateGraph(EnxutoState)
     graph.add_node("mask_pii", mask_pii_node)
+    graph.add_node("mcp_tool", mcp_tool_node)
+    graph.add_node("geracao_mcp", geracao_mcp_node)
     graph.add_node("retrieval", retrieval_node)
     graph.add_node("geracao", geracao_node)
     graph.add_node("nao_encontrou", nao_encontrou_node)
     graph.add_node("medicao_custo", medicao_custo_node)
 
     graph.add_edge(START, "mask_pii")
-    graph.add_edge("mask_pii", "retrieval")
+    graph.add_conditional_edges(
+        "mask_pii",
+        route_after_pii,
+        {
+            "mcp_tool": "mcp_tool",
+            "retrieval": "retrieval",
+        },
+    )
+    graph.add_conditional_edges(
+        "mcp_tool",
+        route_after_mcp,
+        {
+            "geracao_mcp": "geracao_mcp",
+            "retrieval": "retrieval",
+        },
+    )
     graph.add_conditional_edges(
         "retrieval",
         rag_gate_edge,
@@ -107,6 +243,7 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
             "nao_encontrou": "nao_encontrou",
         },
     )
+    graph.add_edge("geracao_mcp", "medicao_custo")
     graph.add_edge("geracao", "medicao_custo")
     graph.add_edge("nao_encontrou", "medicao_custo")
     graph.add_edge("medicao_custo", END)
@@ -117,10 +254,21 @@ def build_enxuto_graph(retriever: Retriever, provider: LLMProvider):
 class EnxutoGraphRunner:
     """Fachada enxuta sobre o grafo compilado, mantendo a mesma interface pública de Agent."""
 
-    def __init__(self, retriever: Retriever, provider: LLMProvider | None = None) -> None:
+    def __init__(
+        self,
+        retriever: Retriever,
+        provider: LLMProvider | None = None,
+        mcp_client: LojaToolsMCPClient | None = None,
+        enable_mcp: bool = True,
+    ) -> None:
         self.retriever = retriever
         self.provider = provider or OfflineProvider()
-        self.graph = build_enxuto_graph(retriever=self.retriever, provider=self.provider)
+        self.mcp_client = mcp_client if mcp_client is not None else (LojaToolsMCPClient() if enable_mcp else None)
+        self.graph = build_enxuto_graph(
+            retriever=self.retriever,
+            provider=self.provider,
+            mcp_client=self.mcp_client,
+        )
 
     def run(
         self,
@@ -128,7 +276,7 @@ class EnxutoGraphRunner:
         mode: Mode = "enxuto",
         usd_to_brl: float = DEFAULT_USD_TO_BRL,
     ) -> EnxutoState:
-        """Executa o grafo completo retornando mensagens, fontes e custo calculado."""
+        """Executa o grafo completo retornando mensagens, fontes, flags e custo calculado."""
         return self.graph.invoke(
             {
                 "pergunta": question,

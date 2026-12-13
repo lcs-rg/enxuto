@@ -65,10 +65,14 @@ Os modelos padrão podem ser trocados por variável de ambiente (`GROQ_MODEL`, `
 ```mermaid
 flowchart TD
     S(["START"]) --> PII["mask_pii\n(enxuto/pii.py — CPF, cartão, e-mail, telefone)"]
-    PII --> RET["retrieval\n(enxuto/retrieval.py — BM25 + TF-IDF + RRF, TOP_K=3)"]
+    PII -. "ação (pedido/estoque)" .-> MCP["mcp_tool\n(mcp_server/loja_tools.py via stdio)"]
+    PII -. "política / dúvida" .-> RET["retrieval\n(enxuto/retrieval.py — BM25 + TF-IDF + RRF, TOP_K=3)"]
+    MCP -. "sucesso" .-> GMCP["geracao_mcp\n(verboso narra passos vs enxuto 1 msg)"]
+    MCP -. "fallback se cair" .-> RET
     RET -. "score ≥ 0,14 (on-topic)" .-> GEN["geracao\n(enxuto/agent.py + providers.py)"]
     RET -. "score < 0,14 (Portão RAG)" .-> NF["nao_encontrou\n(resposta fixa, 0 tokens, sem chamar LLM)"]
-    GEN --> COST["medicao_custo\n(enxuto/pricing.py — USD/BRL + economia %)"]
+    GMCP --> COST["medicao_custo\n(enxuto/pricing.py — USD/BRL + economia %)"]
+    GEN --> COST
     NF --> COST
     COST --> E(["END"])
 ```
@@ -84,10 +88,12 @@ flowchart TD
 | [`enxuto/providers.py`](enxuto/providers.py) | Abstrai `LLM_PROVIDER` (`offline` padrão + `groq`, `openrouter`, `gemini` via `httpx`) com degradação offline segura. |
 | [`enxuto/agent.py`](enxuto/agent.py) | Define a saída estruturada `{resposta, encontrou, fontes_usadas}`, os modos `verboso`/`enxuto` e a sanitização anti-alucinação de fontes. |
 | [`enxuto/pricing.py`](enxuto/pricing.py) | Centraliza tarifas Meta Brasil (01/10/2026), cálculo de economia % e câmbio USD/BRL ao vivo com cache e fallback. |
-| [`enxuto/graph.py`](enxuto/graph.py) | Orquestra o fluxo em um `StateGraph` explícito do LangGraph (sem checkpointer) chamando apenas as funções puras testadas. |
+| [`enxuto/graph.py`](enxuto/graph.py) | Orquestra o fluxo em um `StateGraph` explícito do LangGraph (sem checkpointer) conectando PII, MCP opcional, retrieval, Portão RAG e custo. |
+| [`mcp_server/loja_tools.py`](mcp_server/loja_tools.py) | Servidor MCP local via `stdio` (`loja-tools`) com `consultar_pedido` e `verificar_estoque` sobre dados fictícios da Loja Aurora. |
+| [`mcp_server/client.py`](mcp_server/client.py) | Cliente MCP via `stdio` com detecção de intenção de ação, timeout curto e fallback transparente para a KB caso o servidor caia. |
 | [`enxuto/app.py`](enxuto/app.py) | Expõe `POST /compare`, `GET /health` e serve o build estático do front-end React em `/` e `/compare`. |
 | [`frontend/src/`](frontend/src/) | Tela React + TypeScript + Tailwind com 7 componentes pequenos (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), sem CDN e sem regra de negócio no JS. |
-| [`tests/`](tests/) | Suíte enxuta de TDD (36 testes em ~0,7s) cobrindo exclusivamente os seams públicos do sistema, zero chamada de rede real. |
+| [`tests/`](tests/) | Suíte enxuta de TDD (39 testes) cobrindo exclusivamente os seams públicos do sistema, incluindo MCP real via `stdio` e fallback. |
 
 ---
 
@@ -127,7 +133,7 @@ Como este MVP usa **TF-IDF esparso em Python puro** como *stand-in* local sem re
 2. **Demo ao vivo (60s):** abrir `http://127.0.0.1:8000/compare` (100% offline):
    - Clicar em **Troca de tamanho**: mostrar **4 mensagens / US$ 0,0272** no Verboso contra **1 mensagem / US$ 0,0068** no Enxuto (**75% de economia**), mesma informação e mesma fonte (`troca-de-tamanho.md`).
    - Clicar em **Fora de escopo (Portão RAG)**: mostrar o Portão RAG barrando antes do modelo com **0 tokens de geração**.
-   - *(Bônus de governança)* Enviar uma pergunta contendo CPF/e-mail fictício e mostrar o selo **"PII mascarado antes do LLM"**.
+   - *(Bônus MCP & Governança)* Clicar em **Pedido AUR-1042 (MCP)** para mostrar o selo **"Consultou via MCP"** (verboso narrando cada etapa em 4 msgs vs enxuto em 1 msg) ou enviar um CPF fictício para exibir **"PII mascarado antes do LLM"**.
 3. **Arquitetura (30s):** *"É o mesmo padrão que construí em produção na MC1 — RAG híbrido com BM25 + busca semântica fundidos por RRF, limiar calibrado, Portão RAG e saída estruturada — aqui orquestrado em LangGraph com mascaramento de PII na entrada. E conversa direto com o índice de Qualidade das Conversas de vocês: Relevância e Resolução valem 70% da nota, Fluência só 10%."*
 4. **Próximo passo (10s):** *"Em produção, trocar TF-IDF por embeddings densos + pgvector (piso 0,70) e acompanhar taxa de resolução em 1 mensagem, taxa de reabertura e custo por conversa resolvida."*
 

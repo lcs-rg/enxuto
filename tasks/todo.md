@@ -210,14 +210,14 @@
 **Description:** Criar o servidor MCP local via `stdio` em `mcp_server/loja_tools.py` expondo `consultar_pedido` e `verificar_estoque` sobre dados 100% fictícios da Loja Aurora, cliente `mcp_server/client.py` com timeout/fallback seguro, nó de ferramenta no grafo LangGraph e selo `"consultou via MCP"` no front.
 
 **Acceptance criteria:**
-- [ ] Pergunta de consulta de pedido (`AUR-1042`) ou estoque aciona `loja-tools` via MCP: modo `verboso` narra cada passo em várias mensagens e modo `enxuto` entrega tudo em 1 mensagem com `usou_mcp=true`.
-- [ ] Se o servidor MCP falhar ou estiver indisponível, perguntas sobre a base `kb/` continuam funcionando normalmente (fallback sem erro).
-- [ ] Front exibe selo `"consultou via MCP"` quando `usou_mcp=true`.
+- [x] Pergunta de consulta de pedido (`AUR-1042`) ou estoque aciona `loja-tools` via MCP: modo `verboso` narra cada passo em várias mensagens e modo `enxuto` entrega tudo em 1 mensagem com `usou_mcp=true`.
+- [x] Se o servidor MCP falhar ou estiver indisponível, perguntas sobre a base `kb/` continuam funcionando normalmente (fallback sem erro).
+- [x] Front exibe selo `"consultou via MCP"` quando `usou_mcp=true`.
 
 **Verification:**
-- [ ] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_mcp.py -v`
-- [ ] Regressão completa: `.\.venv\Scripts\python.exe -m pytest -v`
-- [ ] Commit da Etapa 7b + push para `origin/main`
+- [x] TDD Red → Green: `.\.venv\Scripts\python.exe -m pytest tests/test_mcp.py -v`
+- [x] Regressão completa: `.\.venv\Scripts\python.exe -m pytest -v`
+- [x] Commit da Etapa 7b + push para `origin/main`
 
 **Dependencies:** Task 7a
 
@@ -256,5 +256,5 @@
 ---
 
 ## Checkpoint 4: Complete
-- [ ] Todos os critérios da Seção 8 de `SPEC.md` V3 atendidos
-- [ ] Repositório público `https://github.com/lcs-rg/enxuto` limpo e pronto para entrevista
+- [x] Todos os critérios da Seção 8 de `SPEC.md` V3 atendidos
+- [x] Repositório público `https://github.com/lcs-rg/enxuto` limpo e pronto para entrevista
