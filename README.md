@@ -94,7 +94,7 @@ flowchart TD
 
 | Arquivo | Papel em 1 frase |
 | :--- | :--- |
-| [`kb/*.md`](kb/) | 30 tópicos curtos e 100% fictícios da Loja Aurora (políticas, serviços, catálogo e cuidados de lavagem). |
+| [`kb/*.md`](kb/) | 37 tópicos curtos e 100% fictícios da Loja Aurora (identidade da assistente, boas-vindas, políticas, serviços, catálogo e cuidados de lavagem). |
 | [`enxuto/chunking.py`](enxuto/chunking.py) | Lê os arquivos de `kb/` e divide por parágrafo respeitando 600 caracteres com overlap de 1 unidade. |
 | [`enxuto/retrieval.py`](enxuto/retrieval.py) | Implementa BM25 (`k1=1.2, b=0.75`), TF-IDF cosseno e fusão RRF (`k=60`, `TOP_K=3`) em Python puro com Portão RAG. |
 | [`enxuto/pii.py`](enxuto/pii.py) | Mascara CPF, cartão, e-mail e telefone via regex determinística antes do retrieval/LLM preservando códigos `AUR-XXXX`. |
@@ -108,7 +108,7 @@ flowchart TD
 | [`frontend/src/`](frontend/src/) | Tela React + TypeScript + Tailwind com 7 componentes pequenos (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), sem CDN e sem regra de negócio no JS. |
 | [`Dockerfile`](Dockerfile) | Build multi-stage (Node 22 + Python 3.11 slim, usuário não-root, `${PORT:-7860}`) empacotando toda a demo em 1 container. |
 | [`render.yaml`](render.yaml) | Blueprint de deploy gratuito em 1 clique no Render (`runtime: docker`, health check em `/health` e variáveis padrão). |
-| [`tests/`](tests/) | Suíte enxuta de TDD (54 testes) cobrindo exclusivamente os seams públicos, regressão de chips/fontes, guardião factual MCP, rate limit e fallback. |
+| [`tests/`](tests/) | Suíte enxuta de TDD (66 testes) cobrindo exclusivamente os seams públicos, regressão de chips/identidade/fontes, guardião factual MCP, rate limit e fallback. |
 
 ---
 
@@ -116,12 +116,12 @@ flowchart TD
 
 Em produção (como no chatbot que construí na MC1 com embeddings densos Vertex AI + `pgvector`), a similaridade de cosseno *on-topic* fica em `~0,77–0,81` contra `~0,57–0,63` *off-topic*, por isso o piso de produção é **`PROD_EMBEDDING_THRESHOLD = 0.70`** (documentado em [`enxuto/retrieval.py`](enxuto/retrieval.py)).
 
-Como este MVP usa **TF-IDF esparso em Python puro** como *stand-in* local sem rede nem GPU, o cosseno opera em uma escala numérica diferente. Em vez de chutar um número, calibramos **`LOCAL_TFIDF_THRESHOLD = 0.15`** empiricamente sobre os **30 tópicos / 60 chunks** de `kb/` com perguntas fraseadas como cliente real:
+Como este MVP usa **TF-IDF esparso em Python puro** como *stand-in* local sem rede nem GPU, o cosseno opera em uma escala numérica diferente. Em vez de chutar um número, calibramos **`LOCAL_TFIDF_THRESHOLD = 0.15`** empiricamente sobre os **37 tópicos / 75 chunks** de `kb/` com perguntas fraseadas como cliente real (incluindo saudações e perguntas de identidade/função):
 
-| Bateria de Calibração (30 tópicos / 60 chunks) | Mínimo | Mediana | Máximo | Resultado |
-| :--- | :---: | :---: | :---: | :---: |
-| **On-topic (28 perguntas naturais: políticas, serviços e catálogo)** | `0.1831` | `0.4060` | `0.6665` | **28/28 Top-1 corretos** |
-| **Off-topic (12 perguntas, incl. "trocar pneu furado" e "ações na bolsa")** | `0.0000` | `0.0737` | `0.1261` | **12/12 barrados no Portão RAG** |
+| Bateria de Calibração (37 tópicos / 75 chunks) | Mínimo | Máximo | Resultado |
+| :--- | :---: | :---: | :---: |
+| **On-topic (saudações, função da assistente, políticas, serviços e catálogo)** | `0.1552` | `0.5495` | **100% Top-1 corretos** |
+| **Off-topic (12 perguntas, incl. "Quem descobriu o Brasil?", "pneu furado" e "ações na bolsa")** | `0.0000` | `0.1433` | **12/12 barrados no Portão RAG** |
 
 ---
 

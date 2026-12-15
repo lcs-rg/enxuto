@@ -42,12 +42,14 @@ def test_splits_single_paragraph_exceeding_max_chars(tmp_path: Path) -> None:
 
 
 def test_loads_real_loja_aurora_kb() -> None:
-    """Carrega todos os 30 tópicos reais da Loja Aurora em kb/ dentro do limite de 600 chars."""
+    """Carrega todos os 37 tópicos reais da Loja Aurora em kb/ dentro do limite de 600 chars."""
     chunks = load_and_chunk_kb(Path("kb"), max_chars=600, overlap=1)
 
     sources = {c.source for c in chunks}
-    assert len(sources) == 30
+    assert len(sources) == 37
     assert {
+        "sobre-a-loja-e-assistente.md",
+        "boas-vindas-e-menu.md",
         "troca-de-tamanho.md",
         "pagamento-e-pix.md",
         "rastreio-de-pedido.md",

@@ -17,10 +17,10 @@ TOP_K = 3
 # Em produção, o TF-IDF local abaixo é trocado por embeddings reais + pgvector.
 PROD_EMBEDDING_THRESHOLD = 0.70
 
-# Limiar local para o stand-in TF-IDF recalibrado empiricamente em 13/12/2026 sobre kb/ (30 tópicos / 60 chunks):
-# - Bateria on-topic (28 perguntas naturais): min=0.1831 | mediana=0.4060 | max=0.6665 (28/28 Top-1 corretos)
-# - Bateria off-topic (12 perguntas):         min=0.0000 | mediana=0.0737 | max=0.1261 (limítrofe: "trocar o pneu furado")
-# Ponto médio seguro no vão (0.1261 .. 0.1831) -> LOCAL_TFIDF_THRESHOLD = 0.15.
+# Limiar local para o stand-in TF-IDF recalibrado empiricamente sobre kb/ (37 tópicos / 75 chunks):
+# - Bateria on-topic (saudações, identidade/função, serviços e catálogo): min=0.1552 | max=0.5495 (100% Top-1 corretos)
+# - Bateria off-topic (12 perguntas, incl. "Quem descobriu o Brasil?" e "pneu furado"): min=0.0000 | max=0.1433
+# Ponto de separação limpo no vão (0.1433 .. 0.1552) -> LOCAL_TFIDF_THRESHOLD = 0.15.
 LOCAL_TFIDF_THRESHOLD = 0.15
 
 _STOPWORDS_PT = frozenset(
@@ -71,9 +71,13 @@ def _stem_pt(token: str) -> str:
     return token
 
 
+_PII_MARKER_RE = re.compile(r"\[(?:CPF|CARTAO|EMAIL|TELEFONE)\]", re.IGNORECASE)
+
+
 def tokenize(text: str) -> list[str]:
-    """Normaliza PT-BR: minúsculas, sem acentos (NFD), sem stopwords e radicalização leve."""
-    normalized = unicodedata.normalize("NFD", text.lower())
+    """Normaliza PT-BR: minúsculas, sem acentos (NFD), sem marcadores PII, sem stopwords e radicalização leve."""
+    without_pii_markers = _PII_MARKER_RE.sub(" ", text)
+    normalized = unicodedata.normalize("NFD", without_pii_markers.lower())
     without_accents = "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
     raw_tokens = re.findall(r"[a-z0-9]+", without_accents)
     return [_stem_pt(tok) for tok in raw_tokens if len(tok) >= 2 and tok not in _STOPWORDS_PT]

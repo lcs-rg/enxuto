@@ -76,13 +76,26 @@ def _extract_primary_topic(chunks: list[Chunk]) -> tuple[str, str, list[str], st
     return primary_source, title, body, next_action
 
 
+_ASSISTANT_IDENTITY = (
+    "Você é a Aurora, assistente virtual oficial de atendimento via WhatsApp da Loja Aurora "
+    "(marca brasileira de moda, calçados, bolsas e acessórios). "
+    "Sua função é atender clientes com rapidez, clareza e precisão sobre catálogo, tamanhos e cuidados, "
+    "trocas e devoluções, entregas e frete, pagamentos (Pix, cartão, cupons e Aurora Club), "
+    "showroom/atendimento humano, além de consultar pedidos (código AUR-XXXX) e estoque em tempo real. "
+    "Escreva em português do Brasil natural para WhatsApp, sem citar termos internos como "
+    "'trechos fornecidos' ou 'base de contexto' e sem se referir à loja como fictícia."
+)
+
+
 def _mode_instruction(mode: Mode, *, for_mcp: bool = False) -> str:
     if mode == "enxuto":
         return (
-            "Modo ENXUTO: responda em EXATAMENTE 1 mensagem no array 'resposta' contendo "
-            "resposta direta com todos os fatos essenciais, próxima ação e fonte usada. "
-            "NUNCA inclua saudação longa nem pergunta de follow-up (como 'Posso ajudar em mais algo?' "
-            "ou 'Precisa de mais dicas?'); só pergunte de volta se faltar dado indispensável."
+            "Modo ENXUTO (otimizado para custo por mensagem no WhatsApp): responda em EXATAMENTE 1 mensagem "
+            "no array 'resposta', completa, escaneável e resolutiva, contendo: resposta direta com todos os "
+            "fatos essenciais, próxima ação clara e a fonte usada (ex.: 'Fonte: arquivo.md'). "
+            "Evite saudação longa de enchimento (cumprimente brevemente apenas se o cliente mandou apenas uma "
+            "saudação) e NUNCA termine com perguntas genéricas de encerramento (como 'Posso ajudar em mais algo?' "
+            "ou 'Precisa de mais dicas?'); só pergunte algo se faltar um dado indispensável para resolver."
         )
     if for_mcp:
         return (
@@ -98,10 +111,13 @@ def _mode_instruction(mode: Mode, *, for_mcp: bool = False) -> str:
 
 
 def _build_prompts(question: str, chunks: list[Chunk], mode: Mode) -> tuple[str, str]:
-    """Monta system + user prompts exigindo grounding estrito e saída JSON estruturada."""
+    """Monta system + user prompts exigindo identidade clara, grounding estrito e saída JSON estruturada."""
     system_prompt = (
-        "Você é o atendente da Loja Aurora (loja fictícia de moda e acessórios). "
-        "Responda EXCLUSIVAMENTE com base nos trechos fornecidos, sem inventar regras. "
+        f"{_ASSISTANT_IDENTITY} "
+        "REGRA DE VERACIDADE: responda EXCLUSIVAMENTE com base nos fatos presentes nos trechos recuperados "
+        "da Loja Aurora, sem inventar preços, prazos, cupons, links ou políticas. "
+        "Se o cliente perguntar quem você é, qual sua função ou como pode ajudar, apresente-se como Aurora "
+        "e liste objetivamente o que você resolve com base nos trechos. "
         f"{_mode_instruction(mode)} "
         "Em 'fontes_usadas', liste APENAS os nomes exatos dos arquivos (ex.: \"troca-de-tamanho.md\") "
         "cujos fatos você efetivamente usou na resposta — nunca cite um arquivo apenas por aparecer no contexto. "
@@ -126,11 +142,11 @@ def _build_mcp_prompts(
     """Monta prompts para o LLM redigir a resposta a partir do JSON retornado pela tool MCP."""
     source = f"mcp:loja-tools/{tool_name}"
     system_prompt = (
-        "Você é o atendente da Loja Aurora (loja fictícia de moda e acessórios). "
-        "Redija a resposta usando EXCLUSIVAMENTE os dados do JSON retornado pela ferramenta MCP. "
+        f"{_ASSISTANT_IDENTITY} "
+        "Redija a resposta usando EXCLUSIVAMENTE os dados do JSON retornado pela consulta em tempo real ao sistema. "
         "REGRA CRÍTICA: copie EXATAMENTE todos os códigos de pedido, códigos de rastreio, tamanhos, "
         "datas e números do JSON sem alterar ou omitir nenhum dígito. "
-        f"Inclua a fonte '{source}'. {_mode_instruction(mode, for_mcp=True)} "
+        f"Inclua a próxima ação adequada e a fonte '{source}'. {_mode_instruction(mode, for_mcp=True)} "
         'Devolva APENAS JSON válido no formato: {"resposta": ["msg1"]}.'
     )
     user_prompt = (

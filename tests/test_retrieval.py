@@ -46,6 +46,17 @@ def test_current_ui_chips_keep_exact_top1_source_regression(
 @pytest.mark.parametrize(
     ("query", "expected_source"),
     [
+        ("Oi", "boas-vindas-e-menu.md"),
+        ("Olá, tudo bem?", "boas-vindas-e-menu.md"),
+        ("Quem é você?", "sobre-a-loja-e-assistente.md"),
+        ("Qual a sua função?", "sobre-a-loja-e-assistente.md"),
+        ("O que você faz?", "sobre-a-loja-e-assistente.md"),
+        ("O que a Loja Aurora vende?", "sobre-a-loja-e-assistente.md"),
+        ("Vocês têm loja física ou showroom?", "lojas-fisicas-e-falar-com-humano.md"),
+        ("Esqueci minha senha de login", "conta-login-e-senha.md"),
+        ("A Loja Aurora é confiável e segura?", "compra-segura-e-confiabilidade.md"),
+        ("Peça em promoção ou Black Friday tem troca?", "promocoes-liquidacao-e-outlet.md"),
+        ("Recebi o produto errado no meu pedido", "item-errado-ou-pedido-incompleto.md"),
         ("Como funciona o cashback do Aurora Club?", "programa-fidelidade.md"),
         ("Vocês vendem vale-presente e embrulham para presente sem preço na etiqueta?", "vale-presente-e-embalagem.md"),
         ("Posso retirar meu pedido em um ponto parceiro em São Paulo?", "retirada-ponto-parceiro.md"),
@@ -59,7 +70,7 @@ def test_retrieves_new_service_and_catalog_topics(
     query: str,
     expected_source: str,
 ) -> None:
-    """Novos tópicos de atendimento/serviços e catálogo são recuperados no Top-1."""
+    """Identidade/boas-vindas, serviços e catálogo são recuperados no Top-1."""
     results = retriever.search(query)
 
     assert 1 <= len(results) <= TOP_K
@@ -75,6 +86,7 @@ def test_retrieves_new_service_and_catalog_topics(
         "Qual o prazo de validade do meu passaporte brasileiro?",
         "Como declarar imposto de renda de ações na bolsa?",
         "Como trocar o pneu furado do meu carro na estrada?",
+        "Quem descobriu o Brasil?",
     ],
 )
 def test_rag_gate_blocks_off_topic_questions(
