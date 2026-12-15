@@ -106,7 +106,8 @@ flowchart TD
 | [`mcp_server/client.py`](mcp_server/client.py) | Cliente MCP via `stdio` com detecção de intenção de ação, timeout curto e fallback transparente para a KB caso o servidor caia. |
 | [`enxuto/app.py`](enxuto/app.py) | Expõe `POST /compare` (com rate limit por IP), `GET /health` e serve o build estático do front-end React em `/` e `/compare`. |
 | [`frontend/src/`](frontend/src/) | Tela React + TypeScript + Tailwind com 7 componentes pequenos (`App`, `ChatColumn`, `MessageBubble`, `MetricsCard`, `SavingsBanner`, `QuestionChips`, `ProviderBadge`), sem CDN e sem regra de negócio no JS. |
-| [`Dockerfile`](Dockerfile) | Build multi-stage (Node 22 + Python 3.11 slim, usuário não-root, porta `7860`) empacotando toda a demo em 1 container. |
+| [`Dockerfile`](Dockerfile) | Build multi-stage (Node 22 + Python 3.11 slim, usuário não-root, `${PORT:-7860}`) empacotando toda a demo em 1 container. |
+| [`render.yaml`](render.yaml) | Blueprint de deploy gratuito em 1 clique no Render (`runtime: docker`, health check em `/health` e variáveis padrão). |
 | [`tests/`](tests/) | Suíte enxuta de TDD (54 testes) cobrindo exclusivamente os seams públicos, regressão de chips/fontes, guardião factual MCP, rate limit e fallback. |
 
 ---
@@ -136,7 +137,7 @@ Como este MVP usa **TF-IDF esparso em Python puro** como *stand-in* local sem re
 
 ---
 
-## Container Docker & Deploy Automático (Hugging Face Spaces)
+## Container Docker & Deploy Gratuito (Render / Hugging Face Spaces)
 
 ### Rodar tudo em 1 container localmente
 
@@ -152,9 +153,19 @@ docker run --rm -p 7860:7860 --env-file .env enxuto:latest
 ```
 Abra **`http://127.0.0.1:7860/compare`**.
 
-### Deploy automático no Hugging Face Spaces (GitHub Actions)
+### Deploy gratuito no Render via Blueprint (`render.yaml`)
 
-O workflow [`.github/workflows/deploy-hf-space.yml`](.github/workflows/deploy-hf-space.yml) roda `pytest -v` em todo push na `main` e envia automaticamente para o Hugging Face Space injetando o frontmatter YAML **somente no Space** (mantendo este `README.md` do GitHub limpo):
+O arquivo [`render.yaml`](render.yaml) configura o Web Service Docker gratuito com deploy automático a cada push na `main` e health check em `/health`:
+
+1. Acesse [dashboard.render.com](https://dashboard.render.com/) → **New + → Blueprint** e conecte este repositório (`lcs-rg/enxuto`).
+2. Na tela de criação, informe apenas o secret `GROQ_API_KEY` (`sync: false` no Blueprint — nunca commitado no Git).
+3. Clique em **Apply** e aguarde o build do container; ao finalizar, abra `https://<seu-servico>.onrender.com/compare`.
+
+*(Nota: no plano gratuito do Render, a instância entra em repouso após 15 min sem tráfego e leva ~30–50s no primeiro acesso para acordar.)*
+
+### Alternativa: Deploy automático no Hugging Face Spaces (GitHub Actions)
+
+O workflow [`.github/workflows/deploy-hf-space.yml`](.github/workflows/deploy-hf-space.yml) roda `pytest -v` em todo push na `main` e sincroniza automaticamente para o Hugging Face Space injetando o frontmatter YAML **somente no Space** (mantendo este `README.md` do GitHub limpo), para contas com cota `cpu-basic` habilitada para Docker Spaces:
 
 1. Crie um Space Docker gratuito em `https://huggingface.co/new-space` (SDK: **Docker**, template: Blank).
 2. No Space (**Settings → Variables and secrets**), adicione `LLM_PROVIDER=groq` (Variable) e `GROQ_API_KEY` (Secret).

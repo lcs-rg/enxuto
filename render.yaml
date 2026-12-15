@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: enxuto
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: LLM_PROVIDER
+        value: groq
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-120b
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "20"
+      - key: USD_TO_BRL
+        value: "5.80"
+      - key: GROQ_API_KEY
+        sync: false
