@@ -31,6 +31,11 @@ jobs:
       - name: Checkout repositório
         uses: actions/checkout@v4
 
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
       - name: Sincronizar com Hugging Face Space (injetando frontmatter apenas no Space)
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -41,9 +46,12 @@ jobs:
             exit 0
           fi
 
+          python -m pip install --upgrade "huggingface_hub>=1.0"
+
           rm -rf /tmp/hf-space
           mkdir -p /tmp/hf-space
           git archive HEAD | tar -x -C /tmp/hf-space
+          rm -rf /tmp/hf-space/.github
 
           # Injeta o frontmatter YAML exigido pelo HF Spaces apenas na cópia enviada ao Space
           cat <<'EOF' > /tmp/hf-space/README.md
@@ -55,15 +63,13 @@ jobs:
           sdk: docker
           app_port: 7860
           pinned: false
+          short_description: Comparador de custo por mensagem WhatsApp (Enxuto)
           ---
 
           EOF
           cat README.md >> /tmp/hf-space/README.md
 
-          cd /tmp/hf-space
-          git init -b main
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "chore: sync from GitHub main (${GITHUB_SHA::7})"
-          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" main
+          hf upload "$HF_SPACE_REPO" /tmp/hf-space . \
+            --repo-type space \
+            --delete "*" \
+            --commit-message "chore: sync from GitHub main (${GITHUB_SHA::7})"
